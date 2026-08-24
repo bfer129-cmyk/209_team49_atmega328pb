@@ -12,6 +12,7 @@
 
 // Function prototypes (declarations)
 void usart_int(uint16_t ubrr);
-void usart_transmit(char character);
+void usart_transmit_byte(char character);
+void usart_transmit_array(char* msg);
 
 #endif /* USART_H_ */
