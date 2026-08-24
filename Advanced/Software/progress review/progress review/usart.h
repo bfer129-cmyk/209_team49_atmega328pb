@@ -14,5 +14,8 @@
 void usart_int(uint16_t ubrr);
 void usart_transmit_byte(char character);
 void usart_transmit_array(char* msg);
+void usart_transmit_voltage_rms(float RMSVoltage);
+void usart_transmit_peak_current(float PeakCurrent);
+void usart_transmit_power(float Power);
 
 #endif /* USART_H_ */

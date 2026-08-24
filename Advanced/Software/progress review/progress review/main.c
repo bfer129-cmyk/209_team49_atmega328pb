@@ -25,9 +25,10 @@ int main(void)
 	while (1)
 	{
 		usart_transmit_voltage_rms(RMSVoltage);
+		usart_transmit_peak_current(PeakCurrent);
+		usart_transmit_power(Power);
+		usart_transmit_array("\r\n");
 		delay500;
-		
-		
-		
+		delay500;
 	}
 }

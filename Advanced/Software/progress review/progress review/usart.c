@@ -31,29 +31,50 @@ void usart_transmit_array(char* msg){
 }
 void usart_transmit_voltage_rms(float RMSVoltage){
 	usart_transmit_array("RMS Voltage is: ");
-	uint8_t tens = (uint8_t)(RMSVoltage/10);
-	uint8_t ones = (uint8_t)(RMSVoltage-tens*10);
-	uint8_t decimal = (uint8_t)(RMSVoltage*10-tens*100-ones*10);
-	usart_transmit_byte('0'+tens);
-	usart_transmit_byte('0'+ones);
+
+	uint16_t value = (uint16_t)(RMSVoltage * 10.0f + 0.5f);
+
+	uint8_t tens = value / 100;
+	uint8_t ones = (value / 10) % 10;
+	uint8_t decimal = value % 10;
+
+	usart_transmit_byte('0' + tens);
+	usart_transmit_byte('0' + ones);
 	usart_transmit_byte('.');
-	usart_transmit_byte('0'+decimal);
+	usart_transmit_byte('0' + decimal);
+	usart_transmit_array("\r\n");
+
 }
+
 void usart_transmit_peak_current(float PeakCurrent){
 	usart_transmit_array("Peak Current is: ");
-	uint8_t hundreds = (uint8_t)(PeakCurrent/100);
-	uint8_t tens = (uint8_t)((PeakCurrent-hundreds*100)/10);
-	uint8_t ones = (uint8_t)(PeakCurrent-hundreds*100-tens*10);
-	usart_transmit_byte('0'+hundreds);
-	usart_transmit_byte('0'+tens);
-	usart_transmit_byte('0'+ones);
+
+	uint16_t current = (uint16_t)(PeakCurrent + 0.5f);
+
+	uint8_t hundreds = current / 100;
+	uint8_t tens = (current / 10) % 10;
+	uint8_t ones = current % 10;
+
+	usart_transmit_byte('0' + hundreds);
+	usart_transmit_byte('0' + tens);
+	usart_transmit_byte('0' + ones);
+	usart_transmit_array("\r\n");
+
 }
-void usart_transmit_voltage_rms(float RMSVoltage){
+
+void usart_transmit_power(float Power){
 	usart_transmit_array("Power is: ");
-	uint8_t tens = (uint8_t)(RMSVoltage/10);
-	uint8_t ones = (uint8_t)(RMSVoltage-tens*10);
-	uint8_t decimal = (uint8_t)(RMSVoltage*10-tens*100-ones*10);
-	usart_transmit_byte('0'+tens);
-	usart_transmit_byte('0'+int);
-	usart_transmit_byte('0'+int);
+
+	uint16_t value = (uint16_t)(Power * 100.0f + 0.5f);
+
+	uint8_t ones = value / 100;
+	uint8_t decimal1 = (value / 10) % 10;
+	uint8_t decimal2 = value % 10;
+
+	usart_transmit_byte('0' + ones);
+	usart_transmit_byte('.');
+	usart_transmit_byte('0' + decimal1);
+	usart_transmit_byte('0' + decimal2);
+	usart_transmit_array("\r\n");
+
 }
