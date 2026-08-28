@@ -10,6 +10,7 @@
 #include "usart.h"
 
 #define delay500 _delay_ms(500)
+#define delay1s _delay_ms(1000)
 #define F_CPU 2000000UL     
 #define baud_rate 9600
 #define BAUD_PRESCALE (((F_CPU / (baud_rate * 16UL))) - 1)
@@ -28,7 +29,6 @@ int main(void)
 		usart_transmit_peak_current(PeakCurrent);
 		usart_transmit_power(Power);
 		usart_transmit_array("\r\n");
-		delay500;
-		delay500;
+		delay1s;
 	}
 }
