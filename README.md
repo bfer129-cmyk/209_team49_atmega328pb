@@ -62,3 +62,4 @@ For help on using Git and GitHub, you may:
 3. Ask a TA for help
 4. Refer to https://git-scm.com/book/en/v2
 5. Search the internet!
+
