@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 ![Header Image](https://github.com/ee209-2020class/ee209-2020class.github.io/blob/master/ExtraInfo/logo.png)
 
 # ELECTENG 209 Project Repository
