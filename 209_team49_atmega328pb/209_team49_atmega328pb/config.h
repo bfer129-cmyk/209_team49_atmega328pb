@@ -10,17 +10,17 @@
 #define CONFIG_H_
 
 // ===== SYSTEM CLOCK =====
-#define F_CPU 16000000UL
+#define F_CPU 2000000UL
 
 // ===== AC SIGNAL =====
-#define SAMPLES_PER_CHANNEL 33
+#define SAMPLES_PER_CHANNEL 14
 
 // ===== TIMER1 =====
-#define OCR1A_VALUE 14
+#define OCR1A_VALUE 299
 
 // ===== TIMER0 =====
 #define timer0_prescaler 64
-#define timer0_freq F_CPU/timer0_prescaler
+#define timer0_freq (F_CPU/timer0_prescaler)
 
 // ===== ADC =====
 #define ADC_REF 5.0f
@@ -28,10 +28,10 @@
 
 // ===== USART =====
 #define BAUD_RATE 9600
-#define BAUD_PRESCALE 103
+#define BAUD_PRESCALE 12
 
 // ===== AVERAGING =====
-#define CYCLES_TO_AVERAGE 50
+#define CYCLES_TO_AVERAGE 25
 
 // ===== COMPONENT VALUES =====
 #define Ra 20780.0f

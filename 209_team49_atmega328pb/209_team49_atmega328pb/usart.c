@@ -10,6 +10,7 @@
  */
 
 #include <avr/io.h>
+#include <math.h>
 #include "usart.h"
 #include "adc.h"
 #include "config.h"
@@ -111,38 +112,69 @@ void process_adc_samples(void) {
 
 // ===== AVERAGE AND STORE =====
 void average_and_store(void) {
-    if (cycle_count < CYCLES_TO_AVERAGE) return;
+	if (cycle_count < CYCLES_TO_AVERAGE) return;
 
-    uint16_t n = (uint16_t)(SAMPLES_PER_CHANNEL * CYCLES_TO_AVERAGE);
+	uint16_t n = (uint16_t)(SAMPLES_PER_CHANNEL * CYCLES_TO_AVERAGE);
 
-    uint16_t v_rms_cV = isqrt32((uint32_t)v_sq_sum / n);
-    uint16_t i_rms_mA = isqrt32((uint32_t)i_sq_sum / n);
-    uint16_t p_cW     = (uint16_t)(((uint32_t)p_sum / n) / 1000);
-	
-	if (freq_ready)
-	{
-		for (uint8_t i=0; i<CYCLES_TO_AVERAGE; i++)
-		{freq_counts_sum+=freq_counts[i];
+	uint16_t v_rms_cV = isqrt32((uint32_t)v_sq_sum / n);
+	uint16_t i_rms_mA = isqrt32((uint32_t)i_sq_sum / n);
+
+	// Round to nearest cW
+	uint16_t p_cW = (uint16_t)((((uint32_t)p_sum / n) + 500) / 1000);
+	uint16_t s_cW = (uint16_t)((((uint32_t)v_rms_cV * i_rms_mA) + 500) / 1000);
+
+	// PF
+	uint16_t pf_milli = 0;
+	if (s_cW > 0) pf_milli = (uint16_t)(((uint32_t)p_cW * 1000) / s_cW);
+	if (pf_milli > 1000) pf_milli = 1000;
+
+	// Q
+	uint32_t s2 = (uint32_t)s_cW * s_cW;
+	uint32_t p2 = (uint32_t)p_cW * p_cW;
+	uint16_t q_cW = 0;
+	if (s2 > p2) q_cW = isqrt32(s2 - p2);
+
+	// ?
+	uint16_t theta_millideg = 0;
+	if (pf_milli > 0 && pf_milli <= 1000) {
+		float pf = (float)pf_milli / 1000.0f;
+		float theta = acos(pf) * (180.0f / M_PI) * 1000.0f;
+		theta_millideg = (uint16_t)theta;
+	}
+
+	// Frequency
+	if (freq_ready) {
+		freq_counts_sum = 0;
+		for (uint8_t i = 0; i < CYCLES_TO_AVERAGE; i++) {
+			freq_counts_sum += freq_counts[i];
 		}
-		power_data.average_freq = (uint16_t)((uint32_t)CYCLES_TO_AVERAGE * timer0_freq * 10 / freq_counts_sum);
+		if (freq_counts_sum > 0) {
+			power_data.average_freq = (uint16_t)
+			((uint32_t)CYCLES_TO_AVERAGE * timer0_freq * 10 / freq_counts_sum);
+		}
 		freq_ready = 0;
 		timer0_start();
 	}
-	power_data.voltage_rms_cV  = v_rms_cV;
-    power_data.voltage_peak_cV = v_peak_max;
-    power_data.current_rms_mA  = i_rms_mA;
-    power_data.current_peak_mA = i_peak_max;
-    power_data.real_power_cW   = p_cW;
 
-    v_sq_sum = 0;
-    i_sq_sum = 0;
-    p_sum = 0;
-    v_peak_max = 0;
-    i_peak_max = 0;
-    cycle_count = 0;
-	freq_counts_sum = 0;
+	// Store
+	power_data.voltage_rms_cV    = v_rms_cV;
+	power_data.voltage_peak_cV   = v_peak_max;
+	power_data.current_rms_mA    = i_rms_mA;
+	power_data.current_peak_mA   = i_peak_max;
+	power_data.real_power_cW     = p_cW;
+	power_data.apparent_power_cW = s_cW;
+	power_data.reactive_power_cW = q_cW;
+	power_data.power_factor_milli = pf_milli;
+	power_data.theta_millideg    = theta_millideg;
 
-    power_result_ready = 1;
+	v_sq_sum = 0;
+	i_sq_sum = 0;
+	p_sum = 0;
+	v_peak_max = 0;
+	i_peak_max = 0;
+	cycle_count = 0;
+
+	power_result_ready = 1;
 }
 
 // ===== MAIN PROCESSING =====
@@ -156,13 +188,17 @@ void main_processing(void) {
 
 // ===== SEND POWER DATA =====
 void send_power_data_simple(void) {
-    usart_transmit_voltage(power_data.voltage_rms_cV,  "rV");
-    usart_transmit_voltage(power_data.voltage_peak_cV, "pV");
-    usart_transmit_current(power_data.current_rms_mA,  "rC");
-    usart_transmit_current(power_data.current_peak_mA, "pC");
-    usart_transmit_power  (power_data.real_power_cW,   "rP");
-	usart_transmit_frequency(power_data.average_freq,  "fq");
-    usart_transmit_array("\r\n");
+	usart_transmit_voltage(power_data.voltage_rms_cV,  "rV");
+	usart_transmit_voltage(power_data.voltage_peak_cV, "pV");
+	usart_transmit_current(power_data.current_rms_mA,  "rC");
+	usart_transmit_current(power_data.current_peak_mA, "pC");
+	usart_transmit_power_unit(power_data.real_power_cW,     "W",   "rP");
+	usart_transmit_power_unit(power_data.apparent_power_cW, "VA",  "aP");
+	usart_transmit_power_unit(power_data.reactive_power_cW, "VAR", "qP");
+	usart_transmit_pf(power_data.power_factor_milli, "PF");
+	usart_transmit_theta(power_data.theta_millideg, "th");
+	usart_transmit_frequency(power_data.average_freq, "fq");
+	usart_transmit_array("\r\n");
 }
 
 // ===== TRANSMIT: XX.XXV =====
@@ -198,7 +234,7 @@ void usart_transmit_current(uint16_t current_mA, char* label) {
 }
 
 // ===== TRANSMIT: XX.XXW =====
-void usart_transmit_power(uint16_t power_cW, char* label) {
+void usart_transmit_power_unit(uint16_t power_cW, char* unit, char* label) {
     usart_transmit_array(label);
     usart_transmit_array(": ");
 
@@ -208,7 +244,7 @@ void usart_transmit_power(uint16_t power_cW, char* label) {
     usart_transmit_byte('.');
     usart_transmit_byte('0' + (power_cW / 10) % 10);
     usart_transmit_byte('0' + power_cW % 10);
-    usart_transmit_byte('W');
+    usart_transmit_array(unit);
     usart_transmit_array("\r\n");
 }
 
@@ -223,4 +259,29 @@ void usart_transmit_frequency(uint16_t freq_tenthz, char* label) {
 	usart_transmit_byte('.');
 	usart_transmit_byte('0' + freq_tenthz % 10);
 	usart_transmit_array("Hz\r\n");
+}
+
+void usart_transmit_pf(uint16_t pf_milli, char* label) {
+	usart_transmit_array(label);
+	usart_transmit_array(": ");
+
+	usart_transmit_byte('0' + (pf_milli / 1000) % 10);
+	usart_transmit_byte('.');
+	usart_transmit_byte('0' + (pf_milli / 100) % 10);
+	usart_transmit_byte('0' + (pf_milli / 10) % 10);
+	usart_transmit_byte('0' + pf_milli % 10);
+	usart_transmit_array("\r\n");
+}
+
+
+void usart_transmit_theta(uint16_t theta_millideg, char* label) {
+	usart_transmit_array(label);
+	usart_transmit_array(": ");
+
+	usart_transmit_byte('0' + (theta_millideg / 10000) % 10);
+	usart_transmit_byte('0' + (theta_millideg / 1000) % 10);
+	usart_transmit_byte('.');
+	usart_transmit_byte('0' + (theta_millideg / 100) % 10);
+	usart_transmit_byte('0' + (theta_millideg / 10) % 10);
+	usart_transmit_array("deg\r\n");
 }

@@ -32,8 +32,8 @@ volatile uint8_t first_sample_freq = 1;
 // ===== TIMER1 INITIALIZATION =====
 void timer1_init(void) {
 	TCCR1A = 0;
-	TCCR1B = (1 << WGM12) | (1 << CS11) | (1 << CS10);   // CTC + prescaler 64
-	OCR1A  = OCR1A_VALUE;
+	TCCR1B = (1 << WGM12) | (1 << CS10);   // CTC + prescaler 1
+	OCR1A  = OCR1A_VALUE;                   // 219
 	TCNT1  = 0;
 	TIMSK1 = (1 << OCIE1A);
 }
@@ -53,7 +53,7 @@ void timer0_init(void) {
 void timer1_start(void) {
 	TCNT1  = 0;
 	TIFR1  = (1 << OCF1A);
-	TCCR1B |= (1 << CS11) | (1 << CS10);   // prescaler 64
+	TCCR1B |= (1 << CS10);            // prescaler 1 (start)
 	TIMSK1 |= (1 << OCIE1A);
 }
 
@@ -96,8 +96,8 @@ void adc_init(void) {
     ADMUX &= ~((1 << MUX3) | (1 << MUX2) | (1 << MUX1) | (1 << MUX0));
     ADMUX |= (1 << MUX1);
 
-    // Prescaler = 64 (250 kHz ADC clock, 52 us conversion)
-    ADCSRA = (1 << ADEN) | (1 << ADPS2) | (1 << ADPS1);
+    // Prescaler = 16 (125 kHz ADC clock, 104 us conversion)
+    ADCSRA = (1 << ADEN) | (1 << ADPS2) ;
 
     ADCSRB = 0;
     ADCSRA |= (1 << ADIE);

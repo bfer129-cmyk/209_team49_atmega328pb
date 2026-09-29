@@ -19,6 +19,10 @@ typedef struct {
 	uint16_t current_rms_mA;
 	uint16_t current_peak_mA;
 	uint16_t real_power_cW;
+	uint16_t apparent_power_cW;  
+	uint16_t reactive_power_cW;  
+	uint16_t power_factor_milli;   
+	uint16_t theta_millideg;
 	uint16_t average_freq;
 } PowerData;
 
@@ -35,6 +39,9 @@ void usart_transmit_voltage(uint16_t voltage_cV, char* label);
 void usart_transmit_current(uint16_t current_mA, char* label);
 void usart_transmit_power(uint16_t power_cW, char* label);
 void usart_transmit_frequency(uint16_t freq_hz, char* label);
+void usart_transmit_power_unit(uint16_t power_cW, char* unit, char* label);
+void usart_transmit_pf(uint16_t pf_milli, char* label);
+void usart_transmit_theta(uint16_t theta_millideg, char* label);
 
 void main_processing(void);
 void process_adc_samples(void);
