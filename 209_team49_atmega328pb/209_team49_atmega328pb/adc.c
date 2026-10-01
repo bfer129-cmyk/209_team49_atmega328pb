@@ -118,10 +118,10 @@ ISR(ADC_vect) {
         return;
     }
 
-    if (first_sample) {
-        first_sample = 0;
-        return;
-    }
+    //if (first_sample) {
+        //first_sample = 0;
+        //return;
+    //}
 
     if (adc_channel == 0) {
         v_samples[sample_index] = ADC;

@@ -29,9 +29,10 @@
 // ===== USART =====
 #define BAUD_RATE 9600
 #define BAUD_PRESCALE 12
+#define TX_BUFFER_SIZE 128
 
 // ===== AVERAGING =====
-#define CYCLES_TO_AVERAGE 25
+#define CYCLES_TO_AVERAGE 100
 
 // ===== COMPONENT VALUES =====
 #define Ra 20780.0f
@@ -46,5 +47,15 @@
 
 // ===== ZERO-CROSSING =====
 #define VZC_PIN PD2
+
+// ===== DISPLAY =====
+#define DS1_PIN  PD4
+#define DS2_PIN  PD5
+#define DS3_PIN  PD6
+#define DS4_PIN  PD7
+
+#define SH_CP_PIN PC3
+#define SH_DS_PIN PC4
+#define SH_ST_PIN PC5
 
 #endif

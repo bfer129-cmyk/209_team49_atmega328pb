@@ -4,6 +4,8 @@
 
 adc.c
 
+display.c
+
 main.c
 
 usart.c

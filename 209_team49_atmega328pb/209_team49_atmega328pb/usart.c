@@ -14,6 +14,8 @@
 #include "usart.h"
 #include "adc.h"
 #include "config.h"
+#include "display.h"
+
 
 // ===== RUNTIME-COMPUTED CONSTANTS =====
 static int32_t A_V;
@@ -33,6 +35,11 @@ static uint32_t freq_counts_sum = 0;
 // ===== POWER DATA =====
 PowerData power_data;
 volatile uint8_t power_result_ready = 0;
+
+// ===== TX RING BUFFER =====
+volatile char    tx_buffer[TX_BUFFER_SIZE];
+volatile uint8_t tx_head = 0;
+volatile uint8_t tx_tail = 0;
 
 // ===== COMPUTE CONSTANTS =====
 void compute_constants(void) {
@@ -55,16 +62,26 @@ void compute_constants(void) {
 
 // ===== USART =====
 void usart_int(void) {
-    uint16_t ubrr = (uint16_t)BAUD_PRESCALE;
-    UBRR0H = (uint8_t)(ubrr >> 8);
-    UBRR0L = (uint8_t)(ubrr);
-    UCSR0B = (1 << TXEN0);
-    UCSR0C = (1 << UCSZ01) | (1 << UCSZ00);
+	uint16_t ubrr = (uint16_t)BAUD_PRESCALE;
+	UBRR0H = (uint8_t)(ubrr >> 8);
+	UBRR0L = (uint8_t)(ubrr);
+	UCSR0B = (1 << TXEN0);        // TX enable; UDRIE off for now
+	UCSR0C = (1 << UCSZ01) | (1 << UCSZ00);
+	tx_head = 0;
+	tx_tail = 0;
 }
 
 void usart_transmit_byte(char character) {
-    while (!(UCSR0A & (1 << UDRE0))) {}
-    UDR0 = character;
+	uint8_t next = (tx_head + 1) % TX_BUFFER_SIZE;
+
+	// Wait if buffer is full
+	while (next == tx_tail) {}
+
+	tx_buffer[tx_head] = character;
+	tx_head = next;
+
+	// Enable UDRE interrupt to start feeding the UART
+	UCSR0B |= (1 << UDRIE0);
 }
 
 void usart_transmit_array(char* msg) {
@@ -73,6 +90,14 @@ void usart_transmit_array(char* msg) {
     }
 }
 
+ISR(USART0_UDRE_vect) {
+	if (tx_head == tx_tail) {
+		UCSR0B &= ~(1 << UDRIE0);
+		} else {
+		UDR0 = tx_buffer[tx_tail];
+		tx_tail = (tx_tail + 1) % TX_BUFFER_SIZE;
+	}
+}
 // ===== INTEGER SQUARE ROOT =====
 static uint16_t isqrt32(uint32_t n) {
     if (n == 0) return 0;
@@ -285,3 +310,4 @@ void usart_transmit_theta(uint16_t theta_millideg, char* label) {
 	usart_transmit_byte('0' + (theta_millideg / 10) % 10);
 	usart_transmit_array("deg\r\n");
 }
+
