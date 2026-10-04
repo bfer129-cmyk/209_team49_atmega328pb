@@ -30,6 +30,7 @@ static volatile uint8_t adc_channel = 0;
 static volatile uint8_t capturing = 0;
 
 static volatile uint8_t timer0_overflow_count = 0;
+static volatile uint8_t discard_first_sample = 0;
 
 
 // ===== TIMER1 INITIALIZATION =====
@@ -169,6 +170,10 @@ void zc_init(void)
 		(1 << REFS1) |
 		(1 << REFS0)
 		);
+		// Uses AVCC as the ADC voltage reference.
+		ADMUX =
+		(ADMUX & ~((1 << REFS1) | (1 << REFS0))) |
+		(1 << REFS0);
 
 		ADMUX &= ~(
 		(1 << MUX3) |
@@ -218,6 +223,12 @@ void zc_init(void)
 
 			return;
 		}
+		
+		if (discard_first_sample)
+		{
+			discard_first_sample = 0;
+			return;
+		}
 
 
 		if (adc_channel == 0)
@@ -254,6 +265,7 @@ void zc_init(void)
 				);
 
 				ADMUX |= (1 << MUX0);
+				discard_first_sample = 1;
 			}
 			else
 			{
@@ -265,7 +277,7 @@ void zc_init(void)
 				(1 << MUX1) |
 				(1 << MUX0)
 				);
-
+				discard_first_sample = 1;
 				samples_ready = 1;
 			}
 		}

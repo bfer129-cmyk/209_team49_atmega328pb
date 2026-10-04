@@ -26,13 +26,11 @@
 
 #define PHASE_OFFSET_MDEG 0UL //2500UL for 2.5deg decrease
 
-#define CYCLES_TO_AVERAGE 25
 
-#define Ra 20780.0f
-#define Rb 1000.0f
 
 #define R1 1000.0f
 #define R2 2500.0f
+#define R2 2000.0f
 #define Rs 0.5f
 
 #define A_SHIFT 17
@@ -48,5 +46,12 @@
 #define SH_CP_PIN PC3
 #define SH_DS_PIN PC4
 #define SH_ST_PIN PC5
+
+
+#define  voltage_LED PB0
+#define  curret_LED PB1
+#define  power_LED PB2
+#define  energy_LED PB3
+
 
 #endif
