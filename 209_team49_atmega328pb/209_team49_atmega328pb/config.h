@@ -26,11 +26,13 @@
 
 #define PHASE_OFFSET_MDEG 0UL //2500UL for 2.5deg decrease
 
+#define CYCLES_TO_AVERAGE 200
 
+#define Ra 56000.0f
+#define Rb 2700.0f
 
-#define R1 1000.0f
-#define R2 2500.0f
-#define R2 2000.0f
+#define R1 3300.0f
+#define R2 8200.0f
 #define Rs 0.5f
 
 #define A_SHIFT 17

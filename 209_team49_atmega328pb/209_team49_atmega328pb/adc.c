@@ -166,10 +166,6 @@ void zc_init(void)
 	// Configures the 250 kHz ADC and starts one startup bias conversion.
 	void adc_init(void)
 	{
-		ADMUX &= ~(
-		(1 << REFS1) |
-		(1 << REFS0)
-		);
 		// Uses AVCC as the ADC voltage reference.
 		ADMUX =
 		(ADMUX & ~((1 << REFS1) | (1 << REFS0))) |
@@ -227,9 +223,12 @@ void zc_init(void)
 		if (discard_first_sample)
 		{
 			discard_first_sample = 0;
+
+			// Immediately start a fresh conversion
+			ADCSRA |= (1 << ADSC);
+
 			return;
 		}
-
 
 		if (adc_channel == 0)
 		{

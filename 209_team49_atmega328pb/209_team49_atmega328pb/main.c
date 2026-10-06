@@ -18,7 +18,7 @@ int main(void)
 {
 	usart_int();
 
-	display_init();
+	//display_init();
 
 	display_timer2_init();
 
@@ -38,7 +38,7 @@ int main(void)
 	);
 
 
-	display_set_number(0, 2);
+	//display_set_number(0, 2);
 
 
 	static uint8_t display_state = 0;
@@ -60,30 +60,30 @@ int main(void)
 			power_result_ready = 0;
 
 
-			threshold = 1;
-
-
-			display_counter++;
-
-
-			if (display_counter >= threshold)
-			{
-				display_counter = 0;
-
-
-				if (display_state == 0)
-				{
-					display_show_dashes = 1;
-
-					display_state = 1;
-				}
-				else
-				{
-					display_next_value();
-
-					display_state = 0;
-				}
-			}
+			//threshold = 1;
+//
+//
+			//display_counter++;
+//
+//
+			//if (display_counter >= threshold)
+			//{
+				//display_counter = 0;
+//
+//
+				//if (display_state == 0)
+				//{
+					//display_show_dashes = 1;
+//
+					//display_state = 1;
+				//}
+				//else
+				//{
+					//display_next_value();
+//
+					//display_state = 0;
+				//}
+			//}
 		}
 	}
 

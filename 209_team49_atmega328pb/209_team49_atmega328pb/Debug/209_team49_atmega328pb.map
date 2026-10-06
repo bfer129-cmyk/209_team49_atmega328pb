@@ -110,6 +110,16 @@ Discarded input sections
  .text          0x00000000        0x0 display.o
  .data          0x00000000        0x0 display.o
  .bss           0x00000000        0x0 display.o
+ .text.display_init
+                0x00000000       0x1a display.o
+ .text.display_set_number
+                0x00000000       0xaa display.o
+ .text.display_next_value
+                0x00000000       0x70 display.o
+ .bss.display_mode.1837
+                0x00000000        0x1 display.o
+ .rodata.seg_pattern
+                0x00000000        0xa display.o
  .text          0x00000000        0x0 main.o
  .data          0x00000000        0x0 main.o
  .bss           0x00000000        0x0 main.o
@@ -646,7 +656,7 @@ END GROUP
 .rela.plt
  *(.rela.plt)
 
-.text           0x00000000     0x2032
+.text           0x00000000     0x1ec0
  *(.vectors)
  .vectors       0x00000000       0xb4 C:/Program Files (x86)/Atmel/Studio/7.0/Packs/atmel/ATmega_DFP/1.7.374/gcc/dev/atmega328pb/avr5/crtatmega328pb.o
                 0x00000000                __vector_default
@@ -772,225 +782,216 @@ END GROUP
                 0x000001e6       0x42 adc.o
                 0x000001e6                adc_init
  .text.__vector_21
-                0x00000228      0x10c adc.o
+                0x00000228      0x116 adc.o
                 0x00000228                __vector_21
  .text.__vector_11
-                0x00000334       0x2a adc.o
-                0x00000334                __vector_11
+                0x0000033e       0x2a adc.o
+                0x0000033e                __vector_11
  .text.__vector_1
-                0x0000035e       0xd2 adc.o
-                0x0000035e                __vector_1
+                0x00000368       0xd2 adc.o
+                0x00000368                __vector_1
  .text.__vector_16
-                0x00000430       0x22 adc.o
-                0x00000430                __vector_16
- .text.display_init
-                0x00000452       0x1a display.o
-                0x00000452                display_init
- .text.display_set_number
-                0x0000046c       0xaa display.o
-                0x0000046c                display_set_number
+                0x0000043a       0x22 adc.o
+                0x0000043a                __vector_16
  .text.display_timer2_init
-                0x00000516       0x2a display.o
-                0x00000516                display_timer2_init
+                0x0000045c       0x2a display.o
+                0x0000045c                display_timer2_init
  .text.__vector_7
-                0x00000540       0xa6 display.o
-                0x00000540                __vector_7
- .text.display_next_value
-                0x000005e6       0x70 display.o
-                0x000005e6                display_next_value
+                0x00000486       0xa6 display.o
+                0x00000486                __vector_7
  .text.startup.main
-                0x00000656       0x7e main.o
-                0x00000656                main
+                0x0000052c       0x36 main.o
+                0x0000052c                main
  .text.compute_constants
-                0x000006d4       0xe6 usart.o
-                0x000006d4                compute_constants
+                0x00000562       0xe6 usart.o
+                0x00000562                compute_constants
  .text.usart_int
-                0x000007ba       0x24 usart.o
-                0x000007ba                usart_int
+                0x00000648       0x24 usart.o
+                0x00000648                usart_int
  .text.usart_pause
-                0x000007de       0x12 usart.o
-                0x000007de                usart_pause
+                0x0000066c       0x12 usart.o
+                0x0000066c                usart_pause
  .text.usart_resume
-                0x000007f0       0x1c usart.o
-                0x000007f0                usart_resume
+                0x0000067e       0x1c usart.o
+                0x0000067e                usart_resume
  .text.usart_transmit_byte
-                0x0000080c       0x3c usart.o
-                0x0000080c                usart_transmit_byte
+                0x0000069a       0x3c usart.o
+                0x0000069a                usart_transmit_byte
  .text.usart_transmit_array
-                0x00000848       0x3a usart.o
-                0x00000848                usart_transmit_array
+                0x000006d6       0x3a usart.o
+                0x000006d6                usart_transmit_array
  .text.__vector_19
-                0x00000882       0x5c usart.o
-                0x00000882                __vector_19
+                0x00000710       0x5c usart.o
+                0x00000710                __vector_19
  .text.process_adc_samples
-                0x000008de      0x3d0 usart.o
-                0x000008de                process_adc_samples
+                0x0000076c      0x3d0 usart.o
+                0x0000076c                process_adc_samples
  .text.average_and_store
-                0x00000cae      0x5a4 usart.o
-                0x00000cae                average_and_store
+                0x00000b3c      0x5a4 usart.o
+                0x00000b3c                average_and_store
  .text.main_processing
-                0x00001252       0x16 usart.o
-                0x00001252                main_processing
+                0x000010e0       0x16 usart.o
+                0x000010e0                main_processing
  .text.usart_transmit_voltage
-                0x00001268       0x8e usart.o
-                0x00001268                usart_transmit_voltage
+                0x000010f6       0x8e usart.o
+                0x000010f6                usart_transmit_voltage
  .text.usart_transmit_current
-                0x000012f6       0x8c usart.o
-                0x000012f6                usart_transmit_current
+                0x00001184       0x8c usart.o
+                0x00001184                usart_transmit_current
  .text.usart_transmit_power_unit
-                0x00001382       0x98 usart.o
-                0x00001382                usart_transmit_power_unit
+                0x00001210       0x98 usart.o
+                0x00001210                usart_transmit_power_unit
  .text.usart_transmit_frequency
-                0x0000141a       0x82 usart.o
-                0x0000141a                usart_transmit_frequency
+                0x000012a8       0x82 usart.o
+                0x000012a8                usart_transmit_frequency
  .text.usart_transmit_pf
-                0x0000149c       0x82 usart.o
-                0x0000149c                usart_transmit_pf
+                0x0000132a       0x82 usart.o
+                0x0000132a                usart_transmit_pf
  .text.usart_transmit_theta
-                0x0000151e       0xd6 usart.o
-                0x0000151e                usart_transmit_theta
+                0x000013ac       0xd6 usart.o
+                0x000013ac                usart_transmit_theta
  .text.send_power_data_simple
-                0x000015f4       0x9c usart.o
-                0x000015f4                send_power_data_simple
+                0x00001482       0x9c usart.o
+                0x00001482                send_power_data_simple
  .text.avr-libc.fplib
-                0x00001690       0x22 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(acos.o)
-                0x00001690                acos
+                0x0000151e       0x22 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(acos.o)
+                0x0000151e                acos
  .text.avr-libc.fplib
-                0x000016b2        0xe c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(addsf3.o)
-                0x000016b2                __subsf3
-                0x000016b4                __addsf3
+                0x00001540        0xe c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(addsf3.o)
+                0x00001540                __subsf3
+                0x00001542                __addsf3
  .text.avr-libc.fplib
-                0x000016c0       0xcc c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(addsf3x.o)
-                0x000016e2                __addsf3x
+                0x0000154e       0xcc c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(addsf3x.o)
+                0x00001570                __addsf3x
  .text.avr-libc.fplib
-                0x0000178c        0x8 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(divsf3.o)
-                0x0000178c                __divsf3
+                0x0000161a        0x8 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(divsf3.o)
+                0x0000161a                __divsf3
  .text.avr-libc.fplib
-                0x00001794       0xdc c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(divsf3x.o)
-                0x000017b4                __divsf3x
-                0x000017ba                __divsf3_pse
+                0x00001622       0xdc c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(divsf3x.o)
+                0x00001642                __divsf3x
+                0x00001648                __divsf3_pse
  .text.avr-libc.fplib
-                0x00001870        0xe c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(fixsfsi.o)
-                0x00001870                __fixsfsi
+                0x000016fe        0xe c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(fixsfsi.o)
+                0x000016fe                __fixsfsi
  .text.avr-libc.fplib
-                0x0000187e       0x5e c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(fixunssfsi.o)
-                0x0000187e                __fixunssfsi
+                0x0000170c       0x5e c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(fixunssfsi.o)
+                0x0000170c                __fixunssfsi
  .text.avr-libc.fplib
-                0x000018dc       0x7a c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(floatsisf.o)
-                0x000018dc                __floatunsisf
-                0x000018e0                __floatsisf
+                0x0000176a       0x7a c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(floatsisf.o)
+                0x0000176a                __floatunsisf
+                0x0000176e                __floatsisf
  .text.avr-libc.fplib
-                0x00001956       0x40 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(fp_arccos.o)
-                0x00001956                __fp_arccos
+                0x000017e4       0x40 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(fp_arccos.o)
+                0x000017e4                __fp_arccos
  .text.avr-libc.fplib
-                0x00001996        0xc c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(fp_inf.o)
-                0x00001996                __fp_inf
+                0x00001824        0xc c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(fp_inf.o)
+                0x00001824                __fp_inf
  .text.avr-libc.fplib
-                0x000019a2        0x6 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(fp_nan.o)
-                0x000019a2                __fp_nan
+                0x00001830        0x6 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(fp_nan.o)
+                0x00001830                __fp_nan
  .text.avr-libc.fplib
-                0x000019a8       0x4e c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(fp_powser.o)
-                0x000019a8                __fp_powser
+                0x00001836       0x4e c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(fp_powser.o)
+                0x00001836                __fp_powser
  .text.avr-libc.fplib
-                0x000019f6        0xe c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(fp_pscA.o)
-                0x000019f6                __fp_pscA
+                0x00001884        0xe c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(fp_pscA.o)
+                0x00001884                __fp_pscA
  .text.avr-libc.fplib
-                0x00001a04        0xe c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(fp_pscB.o)
-                0x00001a04                __fp_pscB
+                0x00001892        0xe c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(fp_pscB.o)
+                0x00001892                __fp_pscB
  .text.avr-libc.fplib
-                0x00001a12       0x22 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(fp_round.o)
-                0x00001a12                __fp_round
+                0x000018a0       0x22 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(fp_round.o)
+                0x000018a0                __fp_round
  .text.avr-libc.fplib
-                0x00001a34       0x44 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(fp_split3.o)
-                0x00001a34                __fp_split3
-                0x00001a44                __fp_splitA
+                0x000018c2       0x44 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(fp_split3.o)
+                0x000018c2                __fp_split3
+                0x000018d2                __fp_splitA
  .text.avr-libc.fplib
-                0x00001a78        0xe c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(fp_zero.o)
-                0x00001a78                __fp_zero
-                0x00001a7a                __fp_szero
+                0x00001906        0xe c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(fp_zero.o)
+                0x00001906                __fp_zero
+                0x00001908                __fp_szero
  .text.avr-libc.fplib
-                0x00001a86        0x8 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(mulsf3.o)
-                0x00001a86                __mulsf3
+                0x00001914        0x8 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(mulsf3.o)
+                0x00001914                __mulsf3
  .text.avr-libc.fplib
-                0x00001a8e       0xd2 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(mulsf3x.o)
-                0x00001aac                __mulsf3x
-                0x00001ab2                __mulsf3_pse
+                0x0000191c       0xd2 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(mulsf3x.o)
+                0x0000193a                __mulsf3x
+                0x00001940                __mulsf3_pse
  .text.avr-libc.fplib
-                0x00001b60       0x8c c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(sqrt.o)
-                0x00001b6c                sqrtf
-                0x00001b6c                sqrt
+                0x000019ee       0x8c c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(sqrt.o)
+                0x000019fa                sqrtf
+                0x000019fa                sqrt
  .text.avr-libc.fplib
-                0x00001bec       0x1c c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(fp_mpack.o)
-                0x00001bec                __fp_mpack
-                0x00001bf0                __fp_mpack_finite
+                0x00001a7a       0x1c c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(fp_mpack.o)
+                0x00001a7a                __fp_mpack
+                0x00001a7e                __fp_mpack_finite
  .text.avr-libc.fplib
-                0x00001c08        0xe c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(fp_norm2.o)
-                0x00001c08                __fp_norm2
+                0x00001a96        0xe c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/../../../../avr/lib/avr5\libm.a(fp_norm2.o)
+                0x00001a96                __fp_norm2
  .text.libgcc.mul
-                0x00001c16       0x20 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_mulsi3.o)
-                0x00001c16                __mulsi3
+                0x00001aa4       0x20 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_mulsi3.o)
+                0x00001aa4                __mulsi3
  .text.libgcc.div
-                0x00001c36       0x28 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_udivmodhi4.o)
-                0x00001c36                __udivmodhi4
+                0x00001ac4       0x28 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_udivmodhi4.o)
+                0x00001ac4                __udivmodhi4
  .text.libgcc.div
-                0x00001c5e       0x44 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_udivmodsi4.o)
-                0x00001c5e                __udivmodsi4
+                0x00001aec       0x44 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_udivmodsi4.o)
+                0x00001aec                __udivmodsi4
  .text.libgcc.mul
-                0x00001ca2       0x1e c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_umulhisi3.o)
-                0x00001ca2                __umulhisi3
+                0x00001b30       0x1e c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_umulhisi3.o)
+                0x00001b30                __umulhisi3
  .text.libgcc.mul
-                0x00001cc0       0x16 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_muluhisi3.o)
-                0x00001cc0                __muluhisi3
+                0x00001b4e       0x16 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_muluhisi3.o)
+                0x00001b4e                __muluhisi3
  .text.libgcc.mul
-                0x00001cd6       0xa0 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_muldi3.o)
-                0x00001cd6                __muldi3
+                0x00001b64       0xa0 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_muldi3.o)
+                0x00001b64                __muldi3
  .text.libgcc.mul
-                0x00001d76       0x12 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_muldi3_6.o)
-                0x00001d76                __muldi3_6
+                0x00001c04       0x12 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_muldi3_6.o)
+                0x00001c04                __muldi3_6
  .text.libgcc.mul
-                0x00001d88       0x56 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_umulsidi3.o)
-                0x00001d88                __umulsidi3
-                0x00001d8a                __umulsidi3_helper
+                0x00001c16       0x56 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_umulsidi3.o)
+                0x00001c16                __umulsidi3
+                0x00001c18                __umulsidi3_helper
  .text.libgcc.div
-                0x00001dde       0x62 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_divdi3.o)
-                0x00001dde                __moddi3
-                0x00001de2                __divdi3
-                0x00001de4                __divdi3_moddi3
+                0x00001c6c       0x62 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_divdi3.o)
+                0x00001c6c                __moddi3
+                0x00001c70                __divdi3
+                0x00001c72                __divdi3_moddi3
  .text.libgcc.div
-                0x00001e40       0x1c c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_udivdi3.o)
-                0x00001e40                __umoddi3
-                0x00001e44                __udivdi3
-                0x00001e46                __udivdi3_umoddi3
+                0x00001cce       0x1c c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_udivdi3.o)
+                0x00001cce                __umoddi3
+                0x00001cd2                __udivdi3
+                0x00001cd4                __udivdi3_umoddi3
  .text.libgcc.div
-                0x00001e5c       0xa2 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_udivmod64.o)
-                0x00001e5c                __udivmod64
- .text.libgcc   0x00001efe       0x20 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_negdi2.o)
-                0x00001efe                __negdi2
+                0x00001cea       0xa2 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_udivmod64.o)
+                0x00001cea                __udivmod64
+ .text.libgcc   0x00001d8c       0x20 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_negdi2.o)
+                0x00001d8c                __negdi2
  .text.libgcc.prologue
-                0x00001f1e       0x38 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_prologue.o)
-                0x00001f1e                __prologue_saves__
+                0x00001dac       0x38 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_prologue.o)
+                0x00001dac                __prologue_saves__
  .text.libgcc.prologue
-                0x00001f56       0x36 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_epilogue.o)
-                0x00001f56                __epilogue_restores__
+                0x00001de4       0x36 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_epilogue.o)
+                0x00001de4                __epilogue_restores__
  .text.libgcc.builtins
-                0x00001f8c       0x3c c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_ashrdi3.o)
-                0x00001f8c                __ashrdi3
-                0x00001f90                __lshrdi3
- .text.libgcc   0x00001fc8       0x12 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_adddi3.o)
-                0x00001fc8                __adddi3
- .text.libgcc   0x00001fda       0x18 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_adddi3_s8.o)
-                0x00001fda                __adddi3_s8
- .text.libgcc   0x00001ff2       0x12 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_subdi3.o)
-                0x00001ff2                __subdi3
- .text.libgcc   0x00002004       0x12 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_cmpdi2.o)
-                0x00002004                __cmpdi2
- .text.libgcc   0x00002016       0x18 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_cmpdi2_s8.o)
-                0x00002016                __cmpdi2_s8
-                0x0000202e                . = ALIGN (0x2)
+                0x00001e1a       0x3c c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_ashrdi3.o)
+                0x00001e1a                __ashrdi3
+                0x00001e1e                __lshrdi3
+ .text.libgcc   0x00001e56       0x12 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_adddi3.o)
+                0x00001e56                __adddi3
+ .text.libgcc   0x00001e68       0x18 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_adddi3_s8.o)
+                0x00001e68                __adddi3_s8
+ .text.libgcc   0x00001e80       0x12 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_subdi3.o)
+                0x00001e80                __subdi3
+ .text.libgcc   0x00001e92       0x12 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_cmpdi2.o)
+                0x00001e92                __cmpdi2
+ .text.libgcc   0x00001ea4       0x18 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_cmpdi2_s8.o)
+                0x00001ea4                __cmpdi2_s8
+                0x00001ebc                . = ALIGN (0x2)
  *(.fini9)
- .fini9         0x0000202e        0x0 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_exit.o)
-                0x0000202e                _exit
-                0x0000202e                exit
+ .fini9         0x00001ebc        0x0 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_exit.o)
+                0x00001ebc                _exit
+                0x00001ebc                exit
  *(.fini9)
  *(.fini8)
  *(.fini8)
@@ -1009,11 +1010,11 @@ END GROUP
  *(.fini1)
  *(.fini1)
  *(.fini0)
- .fini0         0x0000202e        0x4 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_exit.o)
+ .fini0         0x00001ebc        0x4 c:/program files (x86)/atmel/studio/7.0/toolchain/avr8/avr8-gnu-toolchain/bin/../lib/gcc/avr/5.4.0/avr5\libgcc.a(_exit.o)
  *(.fini0)
-                0x00002032                _etext = .
+                0x00001ec0                _etext = .
 
-.data           0x00800100       0x66 load address 0x00002032
+.data           0x00800100       0x5c load address 0x00001ec0
                 0x00800100                PROVIDE (__data_start, .)
  *(.data)
  *(.data*)
@@ -1030,95 +1031,87 @@ END GROUP
  *(.rodata*)
  .rodata.digit_masks
                 0x00800106        0x4 display.o
- .rodata.seg_pattern
-                0x0080010a        0xa display.o
  .rodata.str1.1
-                0x00800114       0x18 main.o
+                0x0080010a       0x18 main.o
  .rodata.str1.1
-                0x0080012c       0x3a usart.o
+                0x00800122       0x3a usart.o
                                  0x3d (size before relaxing)
  *(.gnu.linkonce.r*)
-                0x00800166                . = ALIGN (0x2)
-                0x00800166                _edata = .
-                0x00800166                PROVIDE (__data_end, .)
+                0x0080015c                . = ALIGN (0x2)
+                0x0080015c                _edata = .
+                0x0080015c                PROVIDE (__data_end, .)
 
-.bss            0x00800166      0x2d0
-                0x00800166                PROVIDE (__bss_start, .)
+.bss            0x0080015c      0x2cc
+                0x0080015c                PROVIDE (__bss_start, .)
  *(.bss)
  *(.bss*)
  .bss.discard_first_sample
-                0x00800166        0x1 adc.o
+                0x0080015c        0x1 adc.o
  .bss.timer0_overflow_count
-                0x00800167        0x1 adc.o
+                0x0080015d        0x1 adc.o
  .bss.capturing
-                0x00800168        0x1 adc.o
+                0x0080015e        0x1 adc.o
  .bss.adc_channel
-                0x00800169        0x1 adc.o
+                0x0080015f        0x1 adc.o
  .bss.sample_index
-                0x0080016a        0x1 adc.o
+                0x00800160        0x1 adc.o
  .bss.freq_ready
-                0x0080016b        0x1 adc.o
-                0x0080016b                freq_ready
+                0x00800161        0x1 adc.o
+                0x00800161                freq_ready
  .bss.freq_index
-                0x0080016c        0x1 adc.o
-                0x0080016c                freq_index
- .bss.bias_raw  0x0080016d        0x2 adc.o
-                0x0080016d                bias_raw
+                0x00800162        0x1 adc.o
+                0x00800162                freq_index
+ .bss.bias_raw  0x00800163        0x2 adc.o
+                0x00800163                bias_raw
  .bss.samples_ready
-                0x0080016f        0x1 adc.o
-                0x0080016f                samples_ready
- .bss.display_mode.1837
-                0x00800170        0x1 display.o
+                0x00800165        0x1 adc.o
+                0x00800165                samples_ready
  .bss.digit_index
-                0x00800171        0x1 display.o
+                0x00800166        0x1 display.o
  .bss.display_show_dashes
-                0x00800172        0x1 display.o
-                0x00800172                display_show_dashes
- .bss.display_state.1828
-                0x00800173        0x1 main.o
- .bss.display_counter.1829
-                0x00800174        0x2 main.o
+                0x00800167        0x1 display.o
+                0x00800167                display_show_dashes
  .bss.usart_is_paused
-                0x00800176        0x1 usart.o
- .bss.tx_tail   0x00800177        0x1 usart.o
-                0x00800177                tx_tail
- .bss.tx_head   0x00800178        0x1 usart.o
-                0x00800178                tx_head
+                0x00800168        0x1 usart.o
+ .bss.tx_tail   0x00800169        0x1 usart.o
+                0x00800169                tx_tail
+ .bss.tx_head   0x0080016a        0x1 usart.o
+                0x0080016a                tx_head
  .bss.power_result_ready
-                0x00800179        0x1 usart.o
-                0x00800179                power_result_ready
+                0x0080016b        0x1 usart.o
+                0x0080016b                power_result_ready
  .bss.freq_counts_sum
-                0x0080017a        0x4 usart.o
+                0x0080016c        0x4 usart.o
  .bss.cycle_count
-                0x0080017e        0x2 usart.o
+                0x00800170        0x2 usart.o
  .bss.i_peak_max
-                0x00800180        0x2 usart.o
+                0x00800172        0x2 usart.o
  .bss.v_peak_max
-                0x00800182        0x2 usart.o
- .bss.p_sum     0x00800184        0x8 usart.o
- .bss.i_sq_sum  0x0080018c        0x8 usart.o
- .bss.v_sq_sum  0x00800194        0x8 usart.o
- .bss.I_OFFSET  0x0080019c        0x4 usart.o
- .bss.V_OFFSET  0x008001a0        0x4 usart.o
- .bss.A_I       0x008001a4        0x4 usart.o
- .bss.A_V       0x008001a8        0x4 usart.o
+                0x00800174        0x2 usart.o
+ .bss.p_sum     0x00800176        0x8 usart.o
+ .bss.i_sq_sum  0x0080017e        0x8 usart.o
+ .bss.v_sq_sum  0x00800186        0x8 usart.o
+ .bss.I_OFFSET  0x0080018e        0x4 usart.o
+ .bss.V_OFFSET  0x00800192        0x4 usart.o
+ .bss.A_I       0x00800196        0x4 usart.o
+ .bss.A_V       0x0080019a        0x4 usart.o
  *(COMMON)
- COMMON         0x008001ac      0x1f4 adc.o
-                0x008001ac                i_samples
-                0x008001de                freq_counts
-                0x0080036e                v_samples
- COMMON         0x008003a0       0x96 usart.o
-                0x008003a0                power_data
-                0x008003b6                tx_buffer
-                0x00800436                PROVIDE (__bss_end, .)
-                0x00002032                __data_load_start = LOADADDR (.data)
-                0x00002098                __data_load_end = (__data_load_start + SIZEOF (.data))
+ COMMON         0x0080019e      0x1f4 adc.o
+                0x0080019e                i_samples
+                0x008001d0                freq_counts
+                0x00800360                v_samples
+ COMMON         0x00800392       0x96 usart.o
+                0x00800392                power_data
+                0x008003a8                tx_buffer
+                0x00800428                PROVIDE (__bss_end, .)
+                0x00001ec0                __data_load_start = LOADADDR (.data)
+                0x00001f1c                __data_load_end = (__data_load_start + SIZEOF (.data))
 
-.noinit         0x00800436        0x0
+.noinit         0x00800428        0x0
                 [!provide]                PROVIDE (__noinit_start, .)
  *(.noinit*)
                 [!provide]                PROVIDE (__noinit_end, .)
-                0x00800436                _end = .
+                0x00800428                _end = .
                 [!provide]                PROVIDE (__heap_start, .)
 
 .eeprom         0x00810000        0x0
@@ -1200,29 +1193,29 @@ END GROUP
 .debug_pubnames
  *(.debug_pubnames)
 
-.debug_info     0x00000000     0x2118
+.debug_info     0x00000000     0x20ac
  *(.debug_info .gnu.linkonce.wi.*)
  .debug_info    0x00000000      0x8ea C:/Program Files (x86)/Atmel/Studio/7.0/Packs/atmel/ATmega_DFP/1.7.374/gcc/dev/atmega328pb/avr5/crtatmega328pb.o
  .debug_info    0x000008ea      0x336 adc.o
  .debug_info    0x00000c20      0x373 display.o
- .debug_info    0x00000f93      0x1f4 main.o
- .debug_info    0x00001187      0xf91 usart.o
+ .debug_info    0x00000f93      0x188 main.o
+ .debug_info    0x0000111b      0xf91 usart.o
 
-.debug_abbrev   0x00000000      0xf75
+.debug_abbrev   0x00000000      0xf68
  *(.debug_abbrev)
  .debug_abbrev  0x00000000      0x86e C:/Program Files (x86)/Atmel/Studio/7.0/Packs/atmel/ATmega_DFP/1.7.374/gcc/dev/atmega328pb/avr5/crtatmega328pb.o
  .debug_abbrev  0x0000086e      0x11b adc.o
  .debug_abbrev  0x00000989      0x1a2 display.o
- .debug_abbrev  0x00000b2b       0xc2 main.o
- .debug_abbrev  0x00000bed      0x388 usart.o
+ .debug_abbrev  0x00000b2b       0xb5 main.o
+ .debug_abbrev  0x00000be0      0x388 usart.o
 
-.debug_line     0x00000000      0xff2
+.debug_line     0x00000000      0xfb6
  *(.debug_line .debug_line.* .debug_line_end)
  .debug_line    0x00000000      0x1a6 C:/Program Files (x86)/Atmel/Studio/7.0/Packs/atmel/ATmega_DFP/1.7.374/gcc/dev/atmega328pb/avr5/crtatmega328pb.o
- .debug_line    0x000001a6      0x3c9 adc.o
- .debug_line    0x0000056f      0x263 display.o
- .debug_line    0x000007d2      0x13e main.o
- .debug_line    0x00000910      0x6e2 usart.o
+ .debug_line    0x000001a6      0x3cf adc.o
+ .debug_line    0x00000575      0x263 display.o
+ .debug_line    0x000007d8       0xfc main.o
+ .debug_line    0x000008d4      0x6e2 usart.o
 
 .debug_frame    0x00000000      0x530
  *(.debug_frame)
@@ -1239,7 +1232,7 @@ END GROUP
  .debug_str     0x000005d5      0x19b display.o
                                 0x336 (size before relaxing)
  .debug_str     0x00000770       0xa4 main.o
-                                0x295 (size before relaxing)
+                                0x24e (size before relaxing)
  .debug_str     0x00000814      0x25f usart.o
                                 0x5ac (size before relaxing)
 

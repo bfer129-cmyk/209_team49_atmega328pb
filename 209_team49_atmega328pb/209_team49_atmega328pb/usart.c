@@ -12,9 +12,7 @@ static int32_t A_I;
 static int32_t V_OFFSET;
 static int32_t I_OFFSET;
 
-static int32_t v_sq_sum = 0;
-static int32_t i_sq_sum = 0;
-static int32_t p_sum = 0;
+
 static int64_t v_sq_sum = 0;
 static int64_t i_sq_sum = 0;
 static int64_t p_sum = 0;
