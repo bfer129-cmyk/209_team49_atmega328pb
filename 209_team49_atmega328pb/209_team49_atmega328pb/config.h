@@ -24,19 +24,33 @@
 #define BAUD_PRESCALE 12
 #define TX_BUFFER_SIZE 128
 
-#define PHASE_OFFSET_MDEG 0UL //2500UL for 2.5deg decrease
+#define PHASE_OFFSET_MDEG 0UL
 
 #define CYCLES_TO_AVERAGE 200
 
+
+// ===== VOLTAGE SENSING =====
+
+// Input divider
 #define Ra 56000.0f
 #define Rb 2700.0f
 
-#define R1 3300.0f
-#define R2 8200.0f
+// Voltage conditioning op-amp
+#define RV_IN 2700.0f
+#define RV_FB 8200.0f
+
+
+// ===== CURRENT SENSING =====
+
+// Current conditioning op-amp
+#define RI_IN 3300.0f
+#define RI_FB 8200.0f
 #define Rs 0.5f
+
 
 #define A_SHIFT 17
 #define A_SCALE (1UL << A_SHIFT)
+
 
 #define VZC_PIN PD2
 
@@ -50,10 +64,10 @@
 #define SH_ST_PIN PC5
 
 
-#define  voltage_LED PB0
-#define  curret_LED PB1
-#define  power_LED PB2
-#define  energy_LED PB3
+#define voltage_LED PB0
+#define curret_LED PB1
+#define power_LED PB2
+#define energy_LED PB3
 
 
 #endif

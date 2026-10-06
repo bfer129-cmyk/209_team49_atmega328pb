@@ -36,8 +36,6 @@ volatile uint8_t tx_tail = 0;
 static volatile uint8_t usart_is_paused = 0;
 
 
-// ===== CONSTANT CALCULATION =====
-// Converts the latest averaged bias ADC reading into fixed-point scaling values.
 void compute_constants(void)
 {
 	float V_DC_BIAS =
@@ -45,9 +43,32 @@ void compute_constants(void)
 	ADC_MAX;
 
 
+	// =====================================================
+	// VOLTAGE
+	// =====================================================
+
+	// Input voltage divider inverse:
+	//
+	// Vin = Vsense * (Ra + Rb) / Rb
+	//
+	float voltage_divider_inverse =
+	(Ra + Rb) / Rb;
+
+
+	// U3B amplifies the AC voltage by:
+	//
+	// Gain = RV_FB / RV_IN
+	//
+	// Therefore firmware must divide by this gain:
+	//
+	float voltage_opamp_inverse =
+	RV_IN / RV_FB;
+
+
 	float factor_V =
 	(ADC_REF / ADC_MAX) *
-	((Ra + Rb) / Rb) *
+	voltage_divider_inverse *
+	voltage_opamp_inverse *
 	100.0f;
 
 
@@ -59,10 +80,12 @@ void compute_constants(void)
 	);
 
 
+	// ADC bias converted through the SAME scaling.
 	float v_off =
-	((Ra + Rb) / Rb) *
-	100.0f *
-	V_DC_BIAS;
+	V_DC_BIAS *
+	voltage_divider_inverse *
+	voltage_opamp_inverse *
+	100.0f;
 
 
 	V_OFFSET =
@@ -73,9 +96,27 @@ void compute_constants(void)
 	);
 
 
+
+	// =====================================================
+	// CURRENT
+	// =====================================================
+
+	// U3A gain:
+	//
+	// Gain = RI_FB / RI_IN
+	//
+	// Vshunt = Vmeas * RI_IN / RI_FB
+	//
+	// I = Vshunt / Rs
+	//
+	float current_opamp_inverse =
+	RI_IN / RI_FB;
+
+
 	float factor_I =
 	(ADC_REF / ADC_MAX) *
-	(R1 / (R2 * Rs)) *
+	current_opamp_inverse *
+	(1.0f / Rs) *
 	1000.0f;
 
 
@@ -88,9 +129,10 @@ void compute_constants(void)
 
 
 	float i_off =
-	(R1 / (R2 * Rs)) *
-	1000.0f *
-	V_DC_BIAS;
+	V_DC_BIAS *
+	current_opamp_inverse *
+	(1.0f / Rs) *
+	1000.0f;
 
 
 	I_OFFSET =
@@ -100,7 +142,6 @@ void compute_constants(void)
 	0.5f
 	);
 }
-
 
 // ===== USART INITIALIZATION =====
 // Sets 9600 baud 8N1 transmission and clears the software buffer.
@@ -292,7 +333,6 @@ static uint32_t isqrt64(uint64_t n)
 void process_adc_samples(void)
 {
 	uint16_t v_peak_cycle = 0;
-
 	uint16_t i_peak_cycle = 0;
 
 
@@ -386,6 +426,8 @@ void process_adc_samples(void)
 
 // ===== RESULT AVERAGING =====
 // Calculates final RMS, P, S, Q, PF, phase, and frequency values.
+// ===== RESULT AVERAGING =====
+// Calculates final RMS, P, S, Q, PF, phase, and frequency values.
 void average_and_store(void)
 {
 	if (cycle_count < CYCLES_TO_AVERAGE)
@@ -401,24 +443,41 @@ void average_and_store(void)
 	);
 
 
+	// IMPORTANT:
+	// Divide the 64-bit accumulated sums FIRST,
+	// then convert the averaged result to uint32_t.
+	uint32_t v_mean_sq =
+	(uint32_t)(v_sq_sum / n);
+
+	uint32_t i_mean_sq =
+	(uint32_t)(i_sq_sum / n);
+
+
 	uint16_t v_rms_cV =
-	isqrt32(
-	(uint32_t)v_sq_sum /
-	n
-	);
+	isqrt32(v_mean_sq);
 
 
 	uint16_t i_rms_mA =
-	isqrt32(
-	(uint32_t)i_sq_sum /
-	n
-	);
+	isqrt32(i_mean_sq);
 
 
-	uint32_t p_raw =
-	(uint32_t)(
-	p_sum / n
-	);
+	// Keep power signed until after averaging.
+	int64_t p_mean =
+	p_sum / n;
+
+
+	uint32_t p_raw;
+
+	if (p_mean < 0)
+	{
+		p_raw =
+		(uint32_t)(-p_mean);
+	}
+	else
+	{
+		p_raw =
+		(uint32_t)p_mean;
+	}
 
 
 	uint32_t s_raw =
@@ -440,6 +499,7 @@ void average_and_store(void)
 	);
 
 
+	// ===== POWER FACTOR =====
 	uint32_t pf_micro = 0;
 
 
@@ -476,6 +536,7 @@ void average_and_store(void)
 	}
 
 
+	// ===== REACTIVE POWER =====
 	uint32_t q_raw = 0;
 
 
@@ -507,8 +568,8 @@ void average_and_store(void)
 
 
 	// ===== PHASE ANGLE =====
-	// Calculates theta from PF and subtracts the calibrated 2.5 degree phase offset.
 	uint32_t theta_millideg = 0;
+
 
 	if (pf_micro <= 1000000UL)
 	{
@@ -516,15 +577,18 @@ void average_and_store(void)
 		(float)pf_micro /
 		1000000.0f;
 
+
 		float theta =
 		acosf(pf) *
 		(180.0f / M_PI) *
 		1000.0f;
 
+
 		theta_millideg =
 		(uint32_t)(
 		theta + 0.5f
 		);
+
 
 		if (theta_millideg > PHASE_OFFSET_MDEG)
 		{
@@ -536,6 +600,8 @@ void average_and_store(void)
 		}
 	}
 
+
+	// ===== FREQUENCY =====
 	if (freq_ready)
 	{
 		freq_counts_sum = 0;
@@ -571,6 +637,7 @@ void average_and_store(void)
 	}
 
 
+	// ===== STORE RESULTS =====
 	power_data.voltage_rms_cV =
 	v_rms_cV;
 
@@ -607,6 +674,7 @@ void average_and_store(void)
 	theta_millideg;
 
 
+	// ===== RESET ACCUMULATORS =====
 	v_sq_sum = 0;
 
 	i_sq_sum = 0;
@@ -619,9 +687,9 @@ void average_and_store(void)
 
 	cycle_count = 0;
 
+
 	power_result_ready = 1;
 }
-
 
 // ===== MAIN PROCESSING =====
 // Processes newly captured ADC buffers and updates accumulated results.

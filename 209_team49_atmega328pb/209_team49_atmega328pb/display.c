@@ -45,6 +45,28 @@ static const uint8_t digit_masks[4] =
 	(1 << DS4_PIN)
 };
 
+void display_pause(void)
+{
+	// Disable display multiplex ISR
+	TIMSK2 &= ~(1 << OCIE2A);
+
+	// Turn ALL digits off
+	PORTD |=
+	digit_masks[0] |
+	digit_masks[1] |
+	digit_masks[2] |
+	digit_masks[3];
+}
+
+
+void display_resume(void)
+{
+	// Clear any pending Timer2 compare flag
+	TIFR2 = (1 << OCF2A);
+
+	// Resume display multiplexing
+	TIMSK2 |= (1 << OCIE2A);
+}
 
 // ===== DISPLAY INITIALIZATION =====
 // Sets all display control pins as outputs and initially disables every digit.

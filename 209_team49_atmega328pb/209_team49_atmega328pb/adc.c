@@ -53,8 +53,10 @@ void timer1_init(void)
 // Starts Timer1 while pausing display and UART timing interference.
 void timer1_start(void)
 {
-	TIMSK2 &= ~(1 << OCIE2A);
+	// Completely blank the display during analogue sampling
+	display_pause();
 
+	// Pause UART interrupts
 	usart_pause();
 
 	TCNT1 = 0;
@@ -67,7 +69,6 @@ void timer1_start(void)
 	(1 << WGM12) |
 	(1 << CS10);
 }
-
 
 // ===== TIMER1 STOP =====
 // Stops Timer1 and restores display and UART interrupts.
@@ -85,9 +86,7 @@ void timer1_stop(void)
 
 	TIFR1 = (1 << OCF1A);
 
-	TIFR2 = (1 << OCF2A);
-
-	TIMSK2 |= (1 << OCIE2A);
+	display_resume();
 
 	usart_resume();
 }

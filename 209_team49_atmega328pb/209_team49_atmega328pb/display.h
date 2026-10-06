@@ -34,4 +34,7 @@ void display_set_number(uint16_t value, uint8_t decimals);
 // Cycles the display through voltage, current, power, and phase.
 void display_next_value(void);
 
+void display_pause(void);
+void display_resume(void);
+
 #endif

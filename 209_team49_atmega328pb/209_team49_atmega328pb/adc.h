@@ -10,6 +10,7 @@
 #include <avr/io.h>
 #include <avr/interrupt.h>
 #include "config.h"
+#include "display.h"
 
 extern volatile uint16_t v_samples[SAMPLES_PER_CHANNEL];
 extern volatile uint16_t i_samples[SAMPLES_PER_CHANNEL];
