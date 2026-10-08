@@ -6,10 +6,12 @@
 
 WebServer server(80);
 DNSServer dns;
-int count = 0;
+String latest = "";   // latest message from the ATmega
+String buf = "";      // collects characters until a message is complete
 
 void setup() {
   Serial.begin(115200);
+  Serial2.begin(9600, SERIAL_8N1, 26, 17);   // RX = IO26 (from ATmega), 9600 baud
   delay(500);
 
   if (!LittleFS.begin(true)) {
@@ -37,7 +39,7 @@ void setup() {
   server.serveStatic("/script.js", LittleFS, "/script.js");
 
   server.on("/value", [] {
-    server.send(200, "text/plain", String(count));
+    server.send(200, "text/plain", latest);
   });
 
 
@@ -53,9 +55,27 @@ void loop() {
   dns.processNextRequest();
   server.handleClient();
 
-  static unsigned long last = 0;
-  if (millis() - last >= 1000) {
-    last = millis();
-    count++;
+  static unsigned long lastByte = 0;
+  while (Serial2.available()) {
+    char c = Serial2.read();
+    lastByte = millis();
+    if (c == '\n' || c == '\r') {                 // newline = end of message
+      if (buf.length() > 0) {
+        latest = buf;
+        buf = "";
+        Serial.println(latest);
+      }
+    } else if (c >= 32 && c <= 126) {             // normal text character
+      buf += c;
+    } else {                                      // raw byte: show its number, e.g. [200]
+      buf += "[" + String((uint8_t)c) + "]";
+    }
+  }
+
+  // No newline from the ATmega? A 50 ms pause also ends a message
+  if (buf.length() > 0 && millis() - lastByte > 50) {
+    latest = buf;
+    buf = "";
+    Serial.println(latest);
   }
 }
