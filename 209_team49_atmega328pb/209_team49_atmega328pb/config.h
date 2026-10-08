@@ -1,9 +1,9 @@
 /*
- * confid.h
+ * config.h
  *
  * Created: 10/09/2026 1:20:03 pm
- *  Author: fbrad
- */ 
+ * Author: fbrad
+ */
 
 #ifndef CONFIG_H_
 #define CONFIG_H_
@@ -18,7 +18,7 @@
 #define timer0_prescaler 64
 #define timer0_freq (F_CPU / timer0_prescaler)
 
-#define CYCLES_TO_AVERAGE 200
+#define CYCLES_TO_AVERAGE 100
 
 #define ADC_REF 5.0f
 #define ADC_MAX 1023.0f

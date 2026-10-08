@@ -1,20 +1,19 @@
-/*/*
+/*
  * usart.h
  *
  * Created: 9/09/2026 2:47:57 pm
- *  Author: fbrad
+ * Author: fbrad
  */
 
-#ifndef USART_H
-#define USART_H
+#ifndef USART_H_
+#define USART_H_
 
 #include <avr/io.h>
 #include <stdint.h>
-#include <string.h>
 
 #include "config.h"
 
-typedef struct
+typedef struct PowerData
 {
 	uint16_t voltage_rms_cV;
 	uint16_t voltage_peak_cV;
@@ -28,7 +27,7 @@ typedef struct
 
 	uint16_t power_factor_milli;
 
-	uint32_t theta_millideg;
+	int32_t theta_millideg;
 
 	uint16_t average_freq;
 
@@ -53,39 +52,39 @@ void usart_transmit_byte(char character);
 void usart_transmit_array(char *msg);
 
 void usart_transmit_voltage(
-uint16_t voltage_cV,
-char *label
+	uint16_t voltage_cV,
+	char *label
 );
 
 void usart_transmit_current(
-uint16_t current_mA,
-char *label
+	uint16_t current_mA,
+	char *label
 );
 
 void usart_transmit_power_unit(
-uint16_t power_cW,
-char *unit,
-char *label
+	uint16_t power_cW,
+	char *unit,
+	char *label
 );
 
 void usart_transmit_frequency(
-uint16_t freq_tenthz,
-char *label
+	uint16_t freq_tenthz,
+	char *label
 );
 
 void usart_transmit_pf(
-uint16_t pf_milli,
-char *label
+	uint16_t pf_milli,
+	char *label
 );
 
 void usart_transmit_theta(
-uint32_t theta_millideg,
-char *label
+	int32_t theta_millideg,
+	char *label
 );
 
 void usart_transmit_energy(
-uint32_t energy_mWh,
-char *label
+	uint32_t energy_mWh,
+	char *label
 );
 
 void main_processing(void);

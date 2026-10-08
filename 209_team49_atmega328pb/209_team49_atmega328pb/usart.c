@@ -2,7 +2,6 @@
 #include <avr/interrupt.h>
 #include <stdint.h>
 #include <stdlib.h>
-#include <string.h>
 
 #include "usart.h"
 #include "adc.h"
@@ -17,6 +16,8 @@ static int32_t I_OFFSET;
 static int64_t v_sq_sum = 0;
 static int64_t i_sq_sum = 0;
 static int64_t p_sum = 0;
+
+static int32_t phase_sum_millideg = 0;
 
 static uint16_t v_peak_max = 0;
 static uint16_t i_peak_max = 0;
@@ -188,15 +189,13 @@ void usart_transmit_byte(char character)
 //---- Queue UART string ----
 void usart_transmit_array(char *msg)
 {
-	for (
-	uint8_t i = 0;
-	i < strlen(msg);
-	i++
-	)
+	while (*msg)
 	{
 		usart_transmit_byte(
-		msg[i]
+		*msg
 		);
+
+		msg++;
 	}
 }
 
@@ -248,7 +247,8 @@ static uint16_t isqrt32(uint32_t n)
 		2;
 	}
 
-	return (uint16_t)x;
+	return
+	(uint16_t)x;
 }
 
 
@@ -277,104 +277,174 @@ static uint32_t isqrt64(uint64_t n)
 		2;
 	}
 
-	return (uint32_t)x;
+	return
+	(uint32_t)x;
 }
 
 
-//---- Calculate phase from current zero crossing ----
-static uint32_t calculate_phase_millideg(void)
+//---- Find interpolated rising zero crossing ----
+static int32_t find_zero_crossing_milli(
+volatile uint16_t *samples
+)
 {
-	int16_t previous_current =
-	(int16_t)(
-	(
-	(int32_t)i_samples[0] *
-	A_I -
-	I_OFFSET
-	)
-	>> A_SHIFT
-	);
-
 	for (
 	uint8_t i = 0;
 	i < (SAMPLES_PER_CHANNEL - 1);
 	i++
 	)
 	{
-		int16_t next_current =
-		(int16_t)(
-		(
-		(int32_t)i_samples[i + 1] *
-		A_I -
-		I_OFFSET
-		)
-		>> A_SHIFT
-		);
+		int16_t first =
+		(int16_t)samples[i] -
+		(int16_t)bias_raw;
+
+		int16_t second =
+		(int16_t)samples[i + 1] -
+		(int16_t)bias_raw;
 
 		if (
-		(previous_current <= 0) &&
-		(next_current > 0)
+		(first <= 0) &&
+		(second > 0)
 		)
 		{
-			int32_t difference =
-			(int32_t)next_current -
-			(int32_t)previous_current;
+			uint16_t below =
+			(uint16_t)(-first);
 
-			if (difference == 0)
-			{
-				return 0;
-			}
+			uint16_t above =
+			(uint16_t)second;
 
 			uint32_t fraction_milli =
-			(uint32_t)(
 			(
-			(int32_t)(-previous_current) *
-			1000L
+			(uint32_t)below *
+			1000UL
 			)
 			/
-			difference
+			(
+			(uint32_t)below +
+			(uint32_t)above
 			);
 
-			uint32_t position_milli =
+			return
+			(int32_t)(
 			(uint32_t)i *
 			1000UL +
-			fraction_milli;
-
-			uint32_t phase_millideg =
-			(
-			position_milli *
-			360UL
-			)
-			/
-			SAMPLES_PER_CHANNEL;
-
-			uint32_t first_sample_delay_mdeg =
-			360000UL /
-			SAMPLES_PER_CHANNEL;
-
-			phase_millideg +=
-			first_sample_delay_mdeg;
-
-			if (phase_millideg >= 360000UL)
-			{
-				phase_millideg -=
-				360000UL;
-			}
-
-			if (phase_millideg > 180000UL)
-			{
-				phase_millideg =
-				360000UL -
-				phase_millideg;
-			}
-
-			return phase_millideg;
+			fraction_milli
+			);
 		}
-
-		previous_current =
-		next_current;
 	}
 
-	return 0;
+	int16_t last =
+	(int16_t)samples[SAMPLES_PER_CHANNEL - 1] -
+	(int16_t)bias_raw;
+
+	int16_t first =
+	(int16_t)samples[0] -
+	(int16_t)bias_raw;
+
+	if (
+	(last <= 0) &&
+	(first > 0)
+	)
+	{
+		uint16_t below =
+		(uint16_t)(-last);
+
+		uint16_t above =
+		(uint16_t)first;
+
+		uint32_t fraction_milli =
+		(
+		(uint32_t)below *
+		1000UL
+		)
+		/
+		(
+		(uint32_t)below +
+		(uint32_t)above
+		);
+
+		return
+		(int32_t)(
+		(uint32_t)
+		(SAMPLES_PER_CHANNEL - 1) *
+		1000UL +
+		fraction_milli
+		);
+	}
+
+	return -1;
+}
+
+
+//---- Calculate phase from voltage and current ----
+static int32_t calculate_phase_millideg(void)
+{
+	int32_t vzc_milli =
+	find_zero_crossing_milli(
+	v_samples
+	);
+
+	int32_t izc_milli =
+	find_zero_crossing_milli(
+	i_samples
+	);
+
+	if (
+	(vzc_milli < 0) ||
+	(izc_milli < 0)
+	)
+	{
+		return 0;
+	}
+
+	int32_t difference_milli =
+	izc_milli -
+	vzc_milli;
+
+	int32_t cycle_milli =
+	(int32_t)
+	SAMPLES_PER_CHANNEL *
+	1000L;
+
+	if (
+	difference_milli >
+	(cycle_milli / 2)
+	)
+	{
+		difference_milli -=
+		cycle_milli;
+	}
+	else if (
+	difference_milli <
+	-(cycle_milli / 2)
+	)
+	{
+		difference_milli +=
+		cycle_milli;
+	}
+
+	int32_t phase_millideg =
+	(
+	difference_milli *
+	360L
+	)
+	/
+	SAMPLES_PER_CHANNEL;
+
+	if (phase_millideg < 0)
+	{
+		phase_millideg =
+		-phase_millideg;
+	}
+
+	if (phase_millideg > 90000L)
+	{
+		phase_millideg =
+		180000L -
+		phase_millideg;
+	}
+
+	return
+	phase_millideg;
 }
 
 
@@ -438,16 +508,16 @@ void process_adc_samples(void)
 		}
 
 		v_sq_sum +=
-		(int32_t)v_cV *
-		v_cV;
+		(int64_t)v_cV *
+		(int64_t)v_cV;
 
 		i_sq_sum +=
-		(int32_t)i_mA *
-		i_mA;
+		(int64_t)i_mA *
+		(int64_t)i_mA;
 
 		p_sum +=
-		(int32_t)v_cV *
-		i_mA;
+		(int64_t)v_cV *
+		(int64_t)i_mA;
 	}
 
 	if (v_peak_cycle > v_peak_max)
@@ -462,6 +532,9 @@ void process_adc_samples(void)
 		i_peak_cycle;
 	}
 
+	phase_sum_millideg +=
+	calculate_phase_millideg();
+
 	cycle_count++;
 }
 
@@ -474,22 +547,22 @@ void average_and_store(void)
 		return;
 	}
 
-	uint16_t n =
-	(uint16_t)(
+	uint32_t n =
+	(uint32_t)
 	SAMPLES_PER_CHANNEL *
-	CYCLES_TO_AVERAGE
-	);
+	(uint32_t)
+	CYCLES_TO_AVERAGE;
 
 	uint32_t v_mean_sq =
 	(uint32_t)(
 	v_sq_sum /
-	n
+	(int64_t)n
 	);
 
 	uint32_t i_mean_sq =
 	(uint32_t)(
 	i_sq_sum /
-	n
+	(int64_t)n
 	);
 
 	uint16_t v_rms_cV =
@@ -504,7 +577,7 @@ void average_and_store(void)
 
 	int64_t p_mean =
 	p_sum /
-	n;
+	(int64_t)n;
 
 	uint32_t p_raw;
 
@@ -595,15 +668,16 @@ void average_and_store(void)
 	1000UL
 	);
 
-	uint32_t theta_millideg =
-	calculate_phase_millideg();
+	int32_t theta_millideg =
+	phase_sum_millideg /
+	(int32_t)cycle_count;
 
 	if (freq_ready)
 	{
 		freq_counts_sum = 0;
 
 		for (
-		uint8_t i = 0;
+		uint16_t i = 0;
 		i < CYCLES_TO_AVERAGE;
 		i++
 		)
@@ -687,6 +761,8 @@ void average_and_store(void)
 	i_sq_sum = 0;
 
 	p_sum = 0;
+
+	phase_sum_millideg = 0;
 
 	v_peak_max = 0;
 
@@ -785,6 +861,8 @@ uint16_t voltage_cV,
 char *label
 )
 {
+	char buffer[16];
+
 	usart_transmit_array(
 	label
 	);
@@ -793,37 +871,39 @@ char *label
 	": "
 	);
 
-	uint16_t tens =
-	(voltage_cV / 1000) %
-	10;
-
-	if (tens != 0)
-	{
-		usart_transmit_byte(
-		'0' + tens
-		);
-	}
-
-	usart_transmit_byte(
-	'0' +
-	(voltage_cV / 100) %
+	utoa(
+	voltage_cV / 100,
+	buffer,
 	10
+	);
+
+	usart_transmit_array(
+	buffer
 	);
 
 	usart_transmit_byte(
 	'.'
 	);
 
-	usart_transmit_byte(
-	'0' +
-	(voltage_cV / 10) %
+	uint16_t decimal =
+	voltage_cV %
+	100;
+
+	if (decimal < 10)
+	{
+		usart_transmit_byte(
+		'0'
+		);
+	}
+
+	utoa(
+	decimal,
+	buffer,
 	10
 	);
 
-	usart_transmit_byte(
-	'0' +
-	voltage_cV %
-	10
+	usart_transmit_array(
+	buffer
 	);
 
 	usart_transmit_array(
@@ -838,6 +918,8 @@ uint16_t current_mA,
 char *label
 )
 {
+	char buffer[16];
+
 	usart_transmit_array(
 	label
 	);
@@ -846,35 +928,14 @@ char *label
 	": "
 	);
 
-	if (current_mA >= 1000)
-	{
-		usart_transmit_byte(
-		'0' +
-		(current_mA / 1000) %
-		10
-		);
-
-		usart_transmit_byte(
-		','
-		);
-	}
-
-	usart_transmit_byte(
-	'0' +
-	(current_mA / 100) %
+	utoa(
+	current_mA,
+	buffer,
 	10
 	);
 
-	usart_transmit_byte(
-	'0' +
-	(current_mA / 10) %
-	10
-	);
-
-	usart_transmit_byte(
-	'0' +
-	current_mA %
-	10
+	usart_transmit_array(
+	buffer
 	);
 
 	usart_transmit_array(
@@ -890,6 +951,8 @@ char *unit,
 char *label
 )
 {
+	char buffer[16];
+
 	usart_transmit_array(
 	label
 	);
@@ -898,37 +961,39 @@ char *label
 	": "
 	);
 
-	uint16_t tens =
-	(power_cW / 1000) %
-	10;
-
-	if (tens != 0)
-	{
-		usart_transmit_byte(
-		'0' + tens
-		);
-	}
-
-	usart_transmit_byte(
-	'0' +
-	(power_cW / 100) %
+	utoa(
+	power_cW / 100,
+	buffer,
 	10
+	);
+
+	usart_transmit_array(
+	buffer
 	);
 
 	usart_transmit_byte(
 	'.'
 	);
 
-	usart_transmit_byte(
-	'0' +
-	(power_cW / 10) %
+	uint16_t decimal =
+	power_cW %
+	100;
+
+	if (decimal < 10)
+	{
+		usart_transmit_byte(
+		'0'
+		);
+	}
+
+	utoa(
+	decimal,
+	buffer,
 	10
 	);
 
-	usart_transmit_byte(
-	'0' +
-	power_cW %
-	10
+	usart_transmit_array(
+	buffer
 	);
 
 	usart_transmit_array(
@@ -947,6 +1012,8 @@ uint16_t freq_tenthz,
 char *label
 )
 {
+	char buffer[16];
+
 	usart_transmit_array(
 	label
 	);
@@ -955,22 +1022,14 @@ char *label
 	": "
 	);
 
-	usart_transmit_byte(
-	'0' +
-	(freq_tenthz / 1000) %
+	utoa(
+	freq_tenthz / 10,
+	buffer,
 	10
 	);
 
-	usart_transmit_byte(
-	'0' +
-	(freq_tenthz / 100) %
-	10
-	);
-
-	usart_transmit_byte(
-	'0' +
-	(freq_tenthz / 10) %
-	10
+	usart_transmit_array(
+	buffer
 	);
 
 	usart_transmit_byte(
@@ -979,8 +1038,7 @@ char *label
 
 	usart_transmit_byte(
 	'0' +
-	freq_tenthz %
-	10
+	(freq_tenthz % 10)
 	);
 
 	usart_transmit_array(
@@ -995,6 +1053,8 @@ uint16_t pf_milli,
 char *label
 )
 {
+	char buffer[16];
+
 	usart_transmit_array(
 	label
 	);
@@ -1003,32 +1063,46 @@ char *label
 	": "
 	);
 
-	usart_transmit_byte(
-	'0' +
-	(pf_milli / 1000) %
+	utoa(
+	pf_milli / 1000,
+	buffer,
 	10
+	);
+
+	usart_transmit_array(
+	buffer
 	);
 
 	usart_transmit_byte(
 	'.'
 	);
 
-	usart_transmit_byte(
-	'0' +
-	(pf_milli / 100) %
-	10
-	);
-
-	usart_transmit_byte(
-	'0' +
-	(pf_milli / 10) %
-	10
-	);
-
-	usart_transmit_byte(
-	'0' +
+	uint16_t decimal =
 	pf_milli %
+	1000;
+
+	if (decimal < 100)
+	{
+		usart_transmit_byte(
+		'0'
+		);
+	}
+
+	if (decimal < 10)
+	{
+		usart_transmit_byte(
+		'0'
+		);
+	}
+
+	utoa(
+	decimal,
+	buffer,
 	10
+	);
+
+	usart_transmit_array(
+	buffer
 	);
 
 	usart_transmit_array(
@@ -1037,12 +1111,14 @@ char *label
 }
 
 
-//---- Transmit phase as xx.xxdeg ----
+//---- Transmit phase as lag ----
 void usart_transmit_theta(
-uint32_t theta_millideg,
+int32_t theta_millideg,
 char *label
 )
 {
+	char buffer[16];
+
 	usart_transmit_array(
 	label
 	);
@@ -1051,36 +1127,55 @@ char *label
 	": "
 	);
 
-	usart_transmit_byte(
-	'0' +
-	(theta_millideg / 10000UL) %
+	uint32_t magnitude =
+	(uint32_t)theta_millideg;
+
+	ultoa(
+	magnitude / 1000UL,
+	buffer,
 	10
 	);
 
-	usart_transmit_byte(
-	'0' +
-	(theta_millideg / 1000UL) %
-	10
+	usart_transmit_array(
+	buffer
 	);
 
 	usart_transmit_byte(
 	'.'
 	);
 
-	usart_transmit_byte(
-	'0' +
-	(theta_millideg / 100UL) %
-	10
+	uint16_t decimal =
+	(uint16_t)(
+	magnitude %
+	1000UL
 	);
 
-	usart_transmit_byte(
-	'0' +
-	(theta_millideg / 10UL) %
+	if (decimal < 100)
+	{
+		usart_transmit_byte(
+		'0'
+		);
+	}
+
+	if (decimal < 10)
+	{
+		usart_transmit_byte(
+		'0'
+		);
+	}
+
+	utoa(
+	decimal,
+	buffer,
 	10
 	);
 
 	usart_transmit_array(
-	"deg\r\n"
+	buffer
+	);
+
+	usart_transmit_array(
+	"deg lag\r\n"
 	);
 }
 

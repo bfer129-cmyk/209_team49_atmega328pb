@@ -31,6 +31,7 @@ static volatile uint8_t adc_channel = 0;
 static volatile uint8_t capturing = 0;
 
 static volatile uint8_t timer0_overflow_count = 0;
+
 static volatile uint8_t discard_first_sample = 0;
 
 static volatile uint32_t bias_sum = 0;
@@ -44,14 +45,15 @@ void timer1_init(void)
 	TCCR1A = 0;
 
 	TCCR1B =
-	(1 << WGM12);
+		(1 << WGM12);
 
-	OCR1A = OCR1A_VALUE;
+	OCR1A =
+		OCR1A_VALUE;
 
 	TCNT1 = 0;
 
 	TIMSK1 &=
-	~(1 << OCIE1A);
+		~(1 << OCIE1A);
 }
 
 
@@ -65,14 +67,17 @@ void timer1_start(void)
 	TCNT1 = 0;
 
 	TIFR1 =
-	(1 << OCF1A);
+		(1 << OCF1A);
 
 	TIMSK1 |=
-	(1 << OCIE1A);
+		(1 << OCIE1A);
 
 	TCCR1B =
-	(1 << WGM12) |
-	(1 << CS10);
+		(1 << WGM12) |
+		(1 << CS10);
+
+	ADCSRA |=
+		(1 << ADSC);
 }
 
 
@@ -80,19 +85,19 @@ void timer1_start(void)
 void timer1_stop(void)
 {
 	TCCR1B &= ~(
-	(1 << CS12) |
-	(1 << CS11) |
-	(1 << CS10)
+		(1 << CS12) |
+		(1 << CS11) |
+		(1 << CS10)
 	);
 
 	TCCR1B |=
-	(1 << WGM12);
+		(1 << WGM12);
 
 	TIMSK1 &=
-	~(1 << OCIE1A);
+		~(1 << OCIE1A);
 
 	TIFR1 =
-	(1 << OCF1A);
+		(1 << OCF1A);
 
 	display_resume();
 
@@ -106,11 +111,11 @@ void timer0_init(void)
 	TCCR0A = 0;
 
 	TCCR0B =
-	(1 << CS01) |
-	(1 << CS00);
+		(1 << CS01) |
+		(1 << CS00);
 
 	TIMSK0 =
-	(1 << TOIE0);
+		(1 << TOIE0);
 
 	TCNT0 = 0;
 }
@@ -124,11 +129,11 @@ void timer0_start(void)
 	timer0_overflow_count = 0;
 
 	TIFR0 =
-	(1 << TOV0);
+		(1 << TOV0);
 
 	TCCR0B =
-	(1 << CS01) |
-	(1 << CS00);
+		(1 << CS01) |
+		(1 << CS00);
 }
 
 
@@ -136,13 +141,13 @@ void timer0_start(void)
 void timer0_stop(void)
 {
 	TCCR0B &= ~(
-	(1 << CS02) |
-	(1 << CS01) |
-	(1 << CS00)
+		(1 << CS02) |
+		(1 << CS01) |
+		(1 << CS00)
 	);
 
 	TIFR0 =
-	(1 << TOV0);
+		(1 << TOV0);
 }
 
 
@@ -150,247 +155,254 @@ void timer0_stop(void)
 void zc_init(void)
 {
 	DDRD &=
-	~(1 << VZC_PIN);
+		~(1 << VZC_PIN);
 
 	PORTD |=
-	(1 << VZC_PIN);
+		(1 << VZC_PIN);
 
 	EICRA &= ~(
-	(1 << ISC01) |
-	(1 << ISC00)
+		(1 << ISC01) |
+		(1 << ISC00)
 	);
 
 	EICRA |=
-	(1 << ISC01) |
-	(1 << ISC00);
+		(1 << ISC01) |
+		(1 << ISC00);
 
 	EIFR =
 		(1 << INTF0);
 
-		EIMSK |=
+	EIMSK |=
 		(1 << INT0);
-	}
+}
 
 
-	//---- Initialize ADC ----
-	void adc_init(void)
-	{
-		ADMUX =
+//---- Initialize ADC ----
+void adc_init(void)
+{
+	ADMUX =
 		(1 << REFS0) |
 		(1 << MUX1);
 
-		ADCSRA =
+	ADCSRA =
 		(1 << ADEN) |
 		(1 << ADIE) |
 		(1 << ADPS1) |
 		(1 << ADPS0);
 
-		ADCSRB = 0;
+	ADCSRB = 0;
 
-		timer1_init();
+	timer1_init();
 
-		timer0_init();
+	timer0_init();
 
-		zc_init();
+	zc_init();
 
-		sei();
+	sei();
 
-		ADCSRA |=
+	ADCSRA |=
 		(1 << ADSC);
-	}
+}
 
 
-	//---- Process ADC conversion ----
-	ISR(ADC_vect)
+//---- Process ADC conversion ----
+ISR(ADC_vect)
+{
+	if (bias_collection)
 	{
-		if (bias_collection)
+		if (bias_first_conversion)
 		{
-			if (bias_first_conversion)
-			{
-				bias_first_conversion = 0;
+			bias_first_conversion = 0;
 
-				ADCSRA |=
+			ADCSRA |=
 				(1 << ADSC);
 
-				return;
-			}
+			return;
+		}
 
-			bias_sum += ADC;
+		bias_sum +=
+			ADC;
 
-			bias_count++;
+		bias_count++;
 
-			if (bias_count < BIAS_SAMPLES)
-			{
-				ADCSRA |=
+		if (bias_count < BIAS_SAMPLES)
+		{
+			ADCSRA |=
 				(1 << ADSC);
 
-				return;
-			}
+			return;
+		}
 
-			bias_raw =
+		bias_raw =
 			(uint16_t)(
-			bias_sum /
-			BIAS_SAMPLES
+				bias_sum /
+				BIAS_SAMPLES
 			);
 
-			bias_collection = 0;
+		bias_collection = 0;
 
-			ADMUX &= ~(
+		ADMUX &= ~(
 			(1 << MUX3) |
 			(1 << MUX2) |
 			(1 << MUX1) |
 			(1 << MUX0)
-			);
+		);
 
-			discard_first_sample = 1;
+		discard_first_sample = 1;
 
-			ADCSRA |=
+		ADCSRA |=
 			(1 << ADSC);
 
-			return;
-		}
+		return;
+	}
 
-		if (discard_first_sample)
-		{
-			discard_first_sample = 0;
+	if (discard_first_sample)
+	{
+		discard_first_sample = 0;
 
-			return;
-		}
+		return;
+	}
+
+	if (!capturing)
+	{
+		return;
+	}
+
+	if (adc_channel == 0)
+	{
+		v_samples[sample_index] =
+			ADC;
+	}
+	else
+	{
+		i_samples[sample_index] =
+			ADC;
+	}
+
+	sample_index++;
+
+	if (sample_index >= SAMPLES_PER_CHANNEL)
+	{
+		sample_index = 0;
+
+		timer1_stop();
+
+		capturing = 0;
 
 		if (adc_channel == 0)
 		{
-			v_samples[sample_index] =
-			ADC;
+			adc_channel = 1;
+
+			ADMUX &= ~(
+				(1 << MUX3) |
+				(1 << MUX2) |
+				(1 << MUX1) |
+				(1 << MUX0)
+			);
+
+			ADMUX |=
+				(1 << MUX0);
 		}
 		else
 		{
-			i_samples[sample_index] =
-			ADC;
-		}
+			adc_channel = 0;
 
-		sample_index++;
-
-		if (sample_index >= SAMPLES_PER_CHANNEL)
-		{
-			sample_index = 0;
-
-			timer1_stop();
-
-			capturing = 0;
-
-			if (adc_channel == 0)
-			{
-				adc_channel = 1;
-
-				ADMUX &= ~(
+			ADMUX &= ~(
 				(1 << MUX3) |
 				(1 << MUX2) |
 				(1 << MUX1) |
 				(1 << MUX0)
-				);
+			);
 
-				ADMUX |=
-				(1 << MUX0);
-
-				discard_first_sample = 1;
-
-				ADCSRA |=
-				(1 << ADSC);
-			}
-			else
-			{
-				adc_channel = 0;
-
-				ADMUX &= ~(
-				(1 << MUX3) |
-				(1 << MUX2) |
-				(1 << MUX1) |
-				(1 << MUX0)
-				);
-
-				discard_first_sample = 1;
-
-				ADCSRA |=
-				(1 << ADSC);
-
-				samples_ready = 1;
-			}
+			samples_ready = 1;
 		}
 	}
+}
 
 
-	//---- Start timed ADC conversion ----
-	ISR(TIMER1_COMPA_vect)
+//---- Start timed ADC conversion ----
+ISR(TIMER1_COMPA_vect)
+{
+	if (
+		capturing &&
+		!(ADCSRA & (1 << ADSC))
+	)
 	{
-		if (!(ADCSRA & (1 << ADSC)))
-		{
-			ADCSRA |=
+		ADCSRA |=
 			(1 << ADSC);
-		}
 	}
+}
 
 
-	//---- Process voltage zero crossing ----
-	ISR(INT0_vect)
+//---- Process voltage zero crossing ----
+ISR(INT0_vect)
+{
+	if (!freq_ready)
 	{
-		if (!freq_ready)
+		if (first_sample_freq)
 		{
-			if (first_sample_freq)
-			{
-				first_sample_freq = 0;
+			first_sample_freq = 0;
 
-				TCNT0 = 0;
+			TCNT0 = 0;
 
-				timer0_overflow_count = 0;
-			}
-			else
-			{
-				freq_counts[freq_index] =
+			timer0_overflow_count = 0;
+		}
+		else
+		{
+			freq_counts[freq_index] =
 				(uint16_t)TCNT0 +
-				((uint16_t)timer0_overflow_count * 256U);
+				(
+					(uint16_t)timer0_overflow_count *
+					256U
+				);
 
-				timer0_overflow_count = 0;
+			timer0_overflow_count = 0;
 
-				freq_index++;
+			freq_index++;
 
-				if (freq_index >= CYCLES_TO_AVERAGE)
-				{
-					freq_index = 0;
+			if (
+				freq_index >=
+				CYCLES_TO_AVERAGE
+			)
+			{
+				freq_index = 0;
 
-					freq_ready = 1;
+				freq_ready = 1;
 
-					timer0_stop();
+				timer0_stop();
 
-					first_sample_freq = 1;
-				}
-
-				TCNT0 = 0;
+				first_sample_freq = 1;
 			}
+
+			TCNT0 = 0;
 		}
-
-		if (bias_collection)
-		{
-			return;
-		}
-
-		if (samples_ready)
-		{
-			return;
-		}
-
-		if (capturing)
-		{
-			return;
-		}
-
-		capturing = 1;
-
-		timer1_start();
 	}
 
-
-	//---- Extend Timer0 count ----
-	ISR(TIMER0_OVF_vect)
+	if (bias_collection)
 	{
-		timer0_overflow_count++;
+		return;
 	}
+
+	if (samples_ready)
+	{
+		return;
+	}
+
+	if (capturing)
+	{
+		return;
+	}
+
+	capturing = 1;
+
+	sample_index = 0;
+
+	timer1_start();
+}
+
+
+//---- Extend Timer0 count ----
+ISR(TIMER0_OVF_vect)
+{
+	timer0_overflow_count++;
+}

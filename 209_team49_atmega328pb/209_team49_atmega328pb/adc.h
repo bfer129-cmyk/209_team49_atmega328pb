@@ -4,6 +4,7 @@
  * Created: 9/09/2026 2:45:29 pm
  * Author: fbrad
  */
+
 #ifndef ADC_H_
 #define ADC_H_
 

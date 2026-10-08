@@ -30,12 +30,12 @@ int main(void)
 	compute_constants();
 
 	usart_transmit_array(
-	"Power Monitor Started\r\n"
+		"Power Monitor Started\r\n"
 	);
 
 	display_set_number(
-	0,
-	2
+		0,
+		2
 	);
 
 	display_next_value();
@@ -57,8 +57,8 @@ int main(void)
 			display_counter++;
 
 			if (
-			display_counter >=
-			display_threshold
+				display_counter >=
+				display_threshold
 			)
 			{
 				display_counter = 0;
