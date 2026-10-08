@@ -27,4 +27,13 @@ if(!LittleFS.begin(true)){
   Serial.println(WiFi.localIP());
 
 
+    server.on("/", [] {
+    File f = LittleFS.open("/index.html", "r");
+    server.streamFile(f, "text/html");
+    f.close();
+  });
+  server.serveStatic("/style.css", LittleFS, "/style.css");
+  server.serveStatic("/script.js", LittleFS, "/script.js")ß
+
+
 }
