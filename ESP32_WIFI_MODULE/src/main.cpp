@@ -1,18 +1,22 @@
 #include <Arduino.h>
 
-// put function declarations here:
-int myFunction(int, int);
+const int LED_PIN = 2;   // optional external LED on GPIO2
+int count = 0;
 
 void setup() {
-  // put your setup code here, to run once:
-  int result = myFunction(2, 3);
+  Serial.begin(115200);          // USB serial to your Mac
+  pinMode(LED_PIN, OUTPUT);
+  delay(500);
+  Serial.println("ESP32 is alive!");
 }
 
 void loop() {
-  // put your main code here, to run repeatedly:
-}
+  digitalWrite(LED_PIN, HIGH);
+  delay(500);
+  digitalWrite(LED_PIN, LOW);
+  delay(500);
 
-// put function definitions here:
-int myFunction(int x, int y) {
-  return x + y;
+  count++;
+  Serial.print("Tick ");
+  Serial.println(count);
 }
