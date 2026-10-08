@@ -8,10 +8,15 @@
 </head>
 <body>
   <h1>Live Sensor Data</h1>
-  <div class="card">
-    <div class="label">Latest reading</div>
-    <div id="value" class="value">--</div>
+
+  <div class="grid">
+    <div class="card"><div class="label">rV · RMS Voltage</div><div id="rV" class="value">--</div></div>
+    <div class="card"><div class="label">pV · Peak Voltage</div><div id="pV" class="value">--</div></div>
+    <div class="card"><div class="label">rI · RMS Current</div><div id="rC" class="value">--</div></div>
+    <div class="card"><div class="label">pI · Peak Current</div><div id="pC" class="value">--</div></div>
+    <div class="card"><div class="label">rP · Real Power</div><div id="rP" class="value">--</div></div>
   </div>
+
   <script src="script.js"></script>
 </body>
 </html>

@@ -6,8 +6,30 @@
 
 WebServer server(80);
 DNSServer dns;
-String latest = "";   // latest message from the ATmega
-String buf = "";      // collects characters until a message is complete
+
+String latest = "waiting...";   // latest raw message from the ATmega
+String buf = "";                // collects characters until a message is complete
+
+// Values from the ATmega
+String rV = "--", pV = "--", rC = "--", pC = "--", rP = "--";
+
+// Splits "rV: 11.33V" into name "rV" and value "11.33V", and stores it
+void handleMessage(String msg) {
+  latest = msg;
+  Serial.println(msg);
+  msg.trim();
+  int colon = msg.indexOf(':');
+  if (colon < 0) return;               // no ":"? ignore it
+  String key = msg.substring(0, colon);
+  String value = msg.substring(colon + 1);
+  value.trim();
+
+  if (key == "rV") rV = value;
+  else if (key == "pV") pV = value;
+  else if (key == "rC") rC = value;
+  else if (key == "pC") pC = value;
+  else if (key == "rP") rP = value;
+}
 
 void setup() {
   Serial.begin(115200);
@@ -18,14 +40,13 @@ void setup() {
     Serial.println("LittleFS failed to start");
   }
 
-  WiFi.softAP("Team49-ESP32", "esp32pass");  
-  Serial.println("WiFi network 'Team49-ESP32' started!");
-  Serial.print("Website address: http://");
-  Serial.println(WiFi.softAPIP());           
-
-
+  // ESP32 makes its own WiFi network
+  WiFi.softAP("Team49-ESP32", "esp32pass");
+  Serial.print("WiFi 'Team49-ESP32' started -> http://");
+  Serial.println(WiFi.softAPIP());
   dns.start(53, "*", WiFi.softAPIP());
 
+  // Website files
   server.on("/", [] {
     File f = LittleFS.open("/index.html", "r");
     if (!f) {
@@ -38,13 +59,22 @@ void setup() {
   server.serveStatic("/style.css", LittleFS, "/style.css");
   server.serveStatic("/script.js", LittleFS, "/script.js");
 
+  // Latest raw message
   server.on("/value", [] {
     server.send(200, "text/plain", latest);
   });
 
+  // All 5 values at once
+  server.on("/data", [] {
+    String json = "{\"rV\":\"" + rV + "\",\"pV\":\"" + pV +
+                  "\",\"rC\":\"" + rC + "\",\"pC\":\"" + pC +
+                  "\",\"rP\":\"" + rP + "\"}";
+    server.send(200, "application/json", json);
+  });
 
+  // Any other address goes to the main page (makes the pop-up work)
   server.onNotFound([] {
-    server.sendHeader("Location", "http://192.168.4.1/", true);
+    server.sendHeader("Location", "/", true);
     server.send(302, "text/plain", "");
   });
 
@@ -55,27 +85,26 @@ void loop() {
   dns.processNextRequest();
   server.handleClient();
 
+  // Read data from the ATmega
   static unsigned long lastByte = 0;
   while (Serial2.available()) {
     char c = Serial2.read();
     lastByte = millis();
     if (c == '\n' || c == '\r') {                 // newline = end of message
       if (buf.length() > 0) {
-        latest = buf;
+        handleMessage(buf);
         buf = "";
-        Serial.println(latest);
       }
     } else if (c >= 32 && c <= 126) {             // normal text character
       buf += c;
-    } else {                                      // raw byte: show its number, e.g. [200]
+    } else {                                      // raw byte: show its number
       buf += "[" + String((uint8_t)c) + "]";
     }
   }
 
-  // No newline from the ATmega? A 50 ms pause also ends a message
+  // No newline? A 50 ms pause also ends a message
   if (buf.length() > 0 && millis() - lastByte > 50) {
-    latest = buf;
+    handleMessage(buf);
     buf = "";
-    Serial.println(latest);
   }
 }
