@@ -33,7 +33,11 @@ if(!LittleFS.begin(true)){
     f.close();
   });
   server.serveStatic("/style.css", LittleFS, "/style.css");
-  server.serveStatic("/script.js", LittleFS, "/script.js")ß
+  server.serveStatic("/script.js", LittleFS, "/script.js");
 
+  server.on("/value", [] {
+    server.send(200, "text/plain", String(count));
+  });
 
+  server.begin();
 }
