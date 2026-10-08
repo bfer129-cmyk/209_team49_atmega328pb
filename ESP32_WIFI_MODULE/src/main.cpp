@@ -41,3 +41,13 @@ if(!LittleFS.begin(true)){
 
   server.begin();
 }
+
+void loop() {
+  server.handleClient();
+
+  static unsigned long last = 0;
+  if (millis() - last >= 1000) {
+    last = millis();
+    count++;
+  }
+}
