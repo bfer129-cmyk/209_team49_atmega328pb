@@ -1,34 +1,35 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WebServer.h>
+#include <DNSServer.h>
 #include <LittleFS.h>
-#include "secrets.h"
 
 WebServer server(80);
+DNSServer dns;
 int count = 0;
 
-void setup(){
+void setup() {
   Serial.begin(115200);
   delay(500);
 
-
-if(!LittleFS.begin(true)){
-  Serial.println("LittleFS failed to start");
-}
-
-  Serial.print("Connecting to WiFi");
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(500);
-    Serial.print(".");
+  if (!LittleFS.begin(true)) {
+    Serial.println("LittleFS failed to start");
   }
-  Serial.println("\nConnected!");
-  Serial.print("Open this in your browser: http://");
-  Serial.println(WiFi.localIP());
+
+  WiFi.softAP("Team49-ESP32", "esp32pass");  
+  Serial.println("WiFi network 'Team49-ESP32' started!");
+  Serial.print("Website address: http://");
+  Serial.println(WiFi.softAPIP());           
 
 
-    server.on("/", [] {
+  dns.start(53, "*", WiFi.softAPIP());
+
+  server.on("/", [] {
     File f = LittleFS.open("/index.html", "r");
+    if (!f) {
+      server.send(404, "text/plain", "index.html not found - run Upload Filesystem Image");
+      return;
+    }
     server.streamFile(f, "text/html");
     f.close();
   });
@@ -39,10 +40,17 @@ if(!LittleFS.begin(true)){
     server.send(200, "text/plain", String(count));
   });
 
+
+  server.onNotFound([] {
+    server.sendHeader("Location", "http://192.168.4.1/", true);
+    server.send(302, "text/plain", "");
+  });
+
   server.begin();
 }
 
 void loop() {
+  dns.processNextRequest();
   server.handleClient();
 
   static unsigned long last = 0;
