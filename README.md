@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 ![Header Image](https://github.com/ee209-2020class/ee209-2020class.github.io/blob/master/ExtraInfo/logo.png)
 
 # ELECTENG 209 Project Repository
@@ -61,3 +62,4 @@ For help on using Git and GitHub, you may:
 3. Ask a TA for help
 4. Refer to https://git-scm.com/book/en/v2
 5. Search the internet!
+
