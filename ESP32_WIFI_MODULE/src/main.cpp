@@ -11,7 +11,7 @@ String latest = "waiting...";   // latest raw message from the ATmega
 String buf = "";                // collects characters until a message is complete
 
 // Values from the ATmega
-String rV = "--", pV = "--", rC = "--", pC = "--", rP = "--";
+String rV = "--", pV = "--", rC = "--", pC = "--", rP = "--", fq = "--", th = "--";
 
 // Splits "rV: 11.33V" into name "rV" and value "11.33V", and stores it
 void handleMessage(String msg) {
@@ -29,6 +29,8 @@ void handleMessage(String msg) {
   else if (key == "rC") rC = value;
   else if (key == "pC") pC = value;
   else if (key == "rP") rP = value;
+  else if (key == "fq") fq = value;
+  else if (key == "th") th = value;
 }
 
 void setup() {
@@ -64,11 +66,12 @@ void setup() {
     server.send(200, "text/plain", latest);
   });
 
-  // All 5 values at once
+  // All values at once
   server.on("/data", [] {
     String json = "{\"rV\":\"" + rV + "\",\"pV\":\"" + pV +
                   "\",\"rC\":\"" + rC + "\",\"pC\":\"" + pC +
-                  "\",\"rP\":\"" + rP + "\"}";
+                  "\",\"rP\":\"" + rP + "\",\"fq\":\"" + fq +
+                  "\",\"th\":\"" + th + "\"}";
     server.send(200, "application/json", json);
   });
 
