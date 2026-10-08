@@ -114,11 +114,195 @@ function drawWave(w, time) {
   ctx.shadowBlur = 0;
 }
 
+// =====================================================================
+//  Real Power: interactive particle DNA helix
+// =====================================================================
+const POWER_MAX = 5;        // watts that count as "full power" - change to suit your circuit
+
+const helix = {
+  canvas: document.getElementById('helix'),
+  particles: [],
+  rot: 0,          // spin angle
+  tilt: 0.35,      // forward/back tilt (drag up/down)
+  vel: 0,          // leftover spin after you let go
+  level: 0,        // 0..1, eases toward target
+  target: 0,       // 0..1 from the latest power reading
+  burst: 0,        // 0..1, explosion that fades out
+  lastPower: null,
+  mouse: null,
+  dragging: false, lastX: 0, lastY: 0, moved: 0,
+  lastNow: null,
+};
+document.getElementById('meterMax').textContent = POWER_MAX + ' W';
+
+const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
+
+// Colour along the helix: blue -> purple -> pink
+function helixColour(t) {
+  const stops = [[56, 189, 248], [139, 92, 246], [244, 114, 182]];
+  const s = t < 0.5 ? 0 : 1;
+  const k = t < 0.5 ? t * 2 : (t - 0.5) * 2;
+  return stops[s].map((c, i) => Math.round(c + (stops[s + 1][i] - c) * k));
+}
+
+// Build the particles once
+(function buildHelix() {
+  const STEPS = 70;   // number of "rungs" (base pairs)
+  function make(t, kind, along) {
+    const [r, g, b] = helixColour(clamp(t));
+    return {
+      t, kind, along, r, g, b,
+      jx: Math.random() - 0.5, jy: Math.random() - 0.5, jz: Math.random() - 0.5,
+      size: kind === 3 ? 0.5 + Math.random() * 1.0 : 0.7 + Math.random() * 1.3,
+      seed: Math.random() * 1000,
+    };
+  }
+  for (let s = 0; s < STEPS; s++) {
+    const t = s / (STEPS - 1);
+    for (let strand = 0; strand < 2; strand++) {            // the two backbones
+      for (let k = 0; k < 9; k++) helix.particles.push(make(t + (Math.random() - 0.5) / STEPS, strand, 0));
+    }
+    for (let k = 0; k < 5; k++) helix.particles.push(make(t, 2, Math.random()));  // the rung
+  }
+  for (let k = 0; k < 250; k++) helix.particles.push(make(Math.random(), 3, Math.random())); // floating dust
+})();
+
+// "2.30W" -> 2.30 (also handles mW / kW)
+function parsePower(text) {
+  const p = split(text);
+  if (!p) return null;
+  if (p.unit === 'mW') return p.num / 1000;
+  if (p.unit === 'kW') return p.num * 1000;
+  return p.num;
+}
+
+function drawHelix(now) {
+  const c = helix.canvas;
+  const ctx = c.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== w * dpr || c.height !== h * dpr) { c.width = w * dpr; c.height = h * dpr; }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const dt = helix.lastNow === null ? 0 : Math.min(0.05, (now - helix.lastNow) / 1000);
+  helix.lastNow = now;
+  const time = now / 1000;
+
+  // ---- React to the power reading ----
+  const p = parsePower(document.getElementById('rP').textContent);
+  if (p !== null) {
+    helix.target = clamp(p / POWER_MAX);
+    if (helix.lastPower !== null && Math.abs(p - helix.lastPower) > 0.1 * POWER_MAX) {
+      helix.burst = Math.min(1, helix.burst + 0.4);          // pulse on a big power change
+    }
+    helix.lastPower = p;
+    document.getElementById('meterFill').style.width = (helix.target * 100) + '%';
+  }
+  helix.level += (helix.target - helix.level) * Math.min(1, dt * 2);
+  const L = helix.level;
+
+  // ---- Spin: automatic (faster with more power) + your drag ----
+  if (!helix.dragging) {
+    helix.rot += (0.4 + L * 2.4) * dt + helix.vel;
+    helix.vel *= 0.95;
+  }
+  helix.burst *= Math.pow(0.15, dt);
+
+  // ---- Shape ----
+  const cx = w / 2, cy = h / 2;
+  const len = h * 0.8;                       // length of the helix
+  const R = Math.min(w * 0.26, 70);          // radius
+  const TURNS = 2.6;
+  const lean = -0.3;                         // diagonal, like the picture
+  const cosL = Math.cos(lean), sinL = Math.sin(lean);
+  const cosT = Math.cos(helix.tilt), sinT = Math.sin(helix.tilt);
+
+  ctx.globalCompositeOperation = 'lighter';  // overlapping particles glow
+  for (const q of helix.particles) {
+    const a = q.t * TURNS * 2 * Math.PI + helix.rot;
+    let x, z, y = (q.t - 0.5) * len;
+    if (q.kind < 2) {                        // backbone strand A or B
+      const ang = a + q.kind * Math.PI;
+      x = R * Math.cos(ang); z = R * Math.sin(ang);
+    } else if (q.kind === 2) {               // rung from strand A to strand B
+      const f = 1 - 2 * q.along;
+      x = R * Math.cos(a) * f; z = R * Math.sin(a) * f;
+    } else {                                 // dust floating around
+      const ang = a + q.seed, rr = R * (0.6 + 1.6 * q.along);
+      x = rr * Math.cos(ang); z = rr * Math.sin(ang);
+    }
+
+    // Ends break apart into dust - more with more power and when it bursts
+    const edge = Math.pow(Math.abs(q.t - 0.5) * 2, 3);
+    const energy = 2 + 4 * L + 45 * helix.burst + edge * (25 + 45 * L) + (q.kind === 3 ? 20 : 0);
+    const wob = Math.sin(time * (1 + L * 3) + q.seed);
+    x += q.jx * energy + wob * edge * 8;
+    y += q.jy * energy;
+    z += q.jz * energy;
+
+    // Tilt, then 3D perspective, then lean
+    const y2 = y * cosT - z * sinT;
+    const z2 = y * sinT + z * cosT;
+    const sc = 400 / (400 + z2);
+    const sx = x * sc, sy = y2 * sc;
+    let px = cx + sx * cosL - sy * sinL;
+    let py = cy + sx * sinL + sy * cosL;
+
+    // Your finger / cursor pushes particles away
+    if (helix.mouse) {
+      const dx = px - helix.mouse.x, dy = py - helix.mouse.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < 3600) {
+        const d = Math.sqrt(d2) || 1, push = ((60 - d) / 60) * 25;
+        px += (dx / d) * push; py += (dy / d) * push;
+      }
+    }
+
+    const depth = clamp((z2 + R) / (2 * R));               // 0 = front, 1 = back
+    const alpha = clamp((0.25 + 0.55 * L - (q.kind === 3 ? 0.1 : 0)) * (1.1 - 0.5 * depth), 0.05, 1);
+    ctx.fillStyle = `rgba(${q.r}, ${q.g}, ${q.b}, ${alpha})`;
+    ctx.beginPath();
+    ctx.arc(px, py, q.size * sc * (0.8 + 0.6 * L), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+// ---- Touch / mouse controls ----
+(function helixControls() {
+  const c = helix.canvas;
+  const pos = (e) => { const r = c.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  c.addEventListener('pointerdown', (e) => {
+    helix.dragging = true; helix.moved = 0;
+    helix.lastX = e.clientX; helix.lastY = e.clientY;
+    c.setPointerCapture(e.pointerId);
+  });
+  c.addEventListener('pointermove', (e) => {
+    helix.mouse = pos(e);
+    if (!helix.dragging) return;
+    const dx = e.clientX - helix.lastX, dy = e.clientY - helix.lastY;
+    helix.rot += dx * 0.01;
+    helix.vel = dx * 0.002;
+    helix.tilt = clamp(helix.tilt + dy * 0.005, -0.8, 0.8);
+    helix.moved += Math.abs(dx) + Math.abs(dy);
+    helix.lastX = e.clientX; helix.lastY = e.clientY;
+  });
+  const end = () => {
+    if (helix.dragging && helix.moved < 6) helix.burst = 1;   // a tap = burst
+    helix.dragging = false;
+  };
+  c.addEventListener('pointerup', end);
+  c.addEventListener('pointercancel', () => { helix.dragging = false; });
+  c.addEventListener('pointerleave', () => { helix.mouse = null; });
+})();
+
 // ---------- Animation loop (about 60 times a second) ----------
 function animate(ms) {
   const time = ms / 1000;
   drawWave(waves.v, time);
   drawWave(waves.i, time);
+  drawHelix(ms);
   requestAnimationFrame(animate);
 }
 
