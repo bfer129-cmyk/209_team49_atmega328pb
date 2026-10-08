@@ -8,10 +8,37 @@
 </head>
 <body>
   <h1>Live Sensor Data</h1>
-  <div class="card">
-    <div class="label">Latest reading</div>
-    <div id="value" class="value">--</div>
+
+  <div class="layout">
+
+    <!-- Top left: voltage wave -->
+    <div class="card panel-v">
+      <canvas id="waveV" class="wave"></canvas>
+      <div class="row">
+        <div><div class="label">Vrms</div><div id="rV" class="value">--</div></div>
+        <div><div class="label">Vpk</div><div id="pV" class="value">--</div></div>
+        <div><div class="label">Frequency</div><div class="value fq">--</div></div>
+      </div>
+    </div>
+
+    <!-- Bottom left: current wave -->
+    <div class="card panel-i">
+      <canvas id="waveI" class="wave"></canvas>
+      <div class="row">
+        <div><div class="label">Irms</div><div id="rC" class="value amber">--</div></div>
+        <div><div class="label">Ipk</div><div id="pC" class="value amber">--</div></div>
+        <div><div class="label">Frequency</div><div class="value amber fq">--</div></div>
+      </div>
+    </div>
+
+    <!-- Right, full height: real power -->
+    <div class="card panel-p">
+      <h2>Real Power</h2>
+      <div id="rP" class="value big">--</div>
+    </div>
+
   </div>
+
   <script src="script.js"></script>
 </body>
 </html>
