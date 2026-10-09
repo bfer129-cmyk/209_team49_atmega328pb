@@ -5,9 +5,9 @@ const SCROLL_SPEED = 1.2;   // how fast the wave moves (cycles per second, slowe
 // ---------- The two waves ----------
 // target = latest peak from the ATmega, amp = what's drawn (eases toward target)
 const waves = {
-  v: { canvas: document.getElementById('waveV'), name: 'Voltage', color: '#7dd3fc',
+  v: { canvas: document.getElementById('waveV'), name: 'Voltage', color: '#1d4ed8',
        target: 0, amp: 0, scale: 0, unit: 'V', shift: 0 },
-  i: { canvas: document.getElementById('waveI'), name: 'Current', color: '#fbbf24',
+  i: { canvas: document.getElementById('waveI'), name: 'Current', color: '#eab308',
        target: 0, amp: 0, scale: 0, unit: 'A', shift: 0 },
 };
 
@@ -17,13 +17,52 @@ function split(text) {
   return m ? { num: parseFloat(m[1]), unit: m[2] } : null;
 }
 
+// =====================================================================
+//  DEMO MODE: fake readings so you can preview without the power monitor
+//  Turns on when you open index.html straight from your Mac (double-click),
+//  or when you add ?demo to the address, e.g. http://192.168.4.1/?demo
+// =====================================================================
+const DEMO = location.protocol === 'file:' || location.search.includes('demo');
+
+function fakeData() {
+  const t = Date.now() / 1000;
+  const v = 11.3 + 0.4 * Math.sin(t / 7);                 // RMS voltage
+  const i = 300 + 60 * Math.sin(t / 5);                   // RMS current (mA)
+  const th = 50 + 10 * Math.sin(t / 9);                   // phase angle (deg)
+  const p = (v * i / 1000) * Math.cos(th * Math.PI / 180) + 1.5 * (1 + Math.sin(t / 6));
+  return {
+    rV: v.toFixed(2) + 'V',  pV: (v * 1.414).toFixed(2) + 'V',
+    rC: Math.round(i) + 'mA', pC: Math.round(i * 1.414) + 'mA',
+    rP: p.toFixed(2) + 'W',  fq: (506 + Math.sin(t / 3)).toFixed(1) + 'Hz',
+    th: th.toFixed(2) + 'deg',
+  };
+}
+
+function fakeHistory() {
+  const p = [], v = [], i = [];
+  for (let k = 0; k < 720; k++) {                          // 60 min of 5 s samples
+    if (k > 400 && k < 440) { p.push(null); v.push(null); i.push(null); continue; } // "unplugged"
+    p.push(+(2.3 + 0.8 * Math.sin(k / 40) + 0.15 * Math.sin(k / 3)).toFixed(2));
+    v.push(+(11.3 + 0.4 * Math.sin(k / 55)).toFixed(2));
+    i.push(Math.round(300 + 50 * Math.sin(k / 40)));
+  }
+  return { every: 5, p, v, i };
+}
+
+if (DEMO) {                                                // little badge so you know it's fake
+  const tag = document.createElement('div');
+  tag.textContent = 'DEMO DATA';
+  tag.style.cssText = 'position:fixed;top:10px;right:10px;background:#16161d;color:#fff;' +
+    'font:600 11px -apple-system,sans-serif;letter-spacing:1px;padding:5px 10px;border-radius:999px;z-index:9';
+  document.body.appendChild(tag);
+}
+
 // ---------- Get new data from the ESP32 ----------
 const keys = ['rV', 'pV', 'rC', 'pC', 'rP'];
 
 async function update() {
   try {
-    const r = await fetch('/data');
-    const d = await r.json();
+    const d = DEMO ? fakeData() : await (await fetch('/data')).json();
 
     keys.forEach(k => {
       document.getElementById(k).textContent = d[k];
@@ -37,6 +76,10 @@ async function update() {
     if (pv) { waves.v.target = pv.num; waves.v.unit = pv.unit || 'V'; }
     const pc = split(d.pC);
     if (pc) { waves.i.target = pc.num; waves.i.unit = pc.unit || 'A'; }
+
+    // Remember units for the history graph
+    const u = { p: split(d.rP), v: split(d.rV), i: split(d.rC) };
+    for (const k in u) if (u[k] && u[k].unit) hist.units[k] = u[k].unit;
 
     // Phase angle: current lags voltage by th degrees
     const th = split(d.th);
@@ -72,24 +115,24 @@ function drawWave(w, time) {
 
   // Name in the corner
   ctx.font = '600 14px -apple-system, sans-serif';
-  ctx.fillStyle = '#f5f5f5';
+  ctx.fillStyle = '#16161d';
   ctx.textAlign = 'left';
   ctx.fillText(w.name, 4, 16);
 
   // Centre line (0)
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.10)';
   ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(width, mid); ctx.stroke();
 
   // Dashed lines at +peak and -peak, with the peak value
   if (w.amp > 0) {
     ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.18)';
     [yOf(w.amp), yOf(-w.amp)].forEach(y => {
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
     });
     ctx.setLineDash([]);
-    ctx.fillStyle = '#a0a0b8';
+    ctx.fillStyle = '#8a8a99';
     ctx.font = '12px -apple-system, sans-serif';
     ctx.textAlign = 'right';
     const txt = w.amp.toFixed(w.amp >= 100 ? 0 : 2) + w.unit;   // 445mA, 15.83V
@@ -100,8 +143,8 @@ function drawWave(w, time) {
   // The moving sine wave: y = peak * sin(kx - wt - shift)
   ctx.strokeStyle = w.color;
   ctx.lineWidth = 3;
-  ctx.shadowColor = w.color;
-  ctx.shadowBlur = 8;
+  ctx.shadowColor = w.color + '66';   // soft glow
+  ctx.shadowBlur = 6;
   ctx.beginPath();
   for (let x = 0; x <= width; x += 2) {
     const angle = (x / width) * CYCLES_SHOWN * 2 * Math.PI
@@ -137,19 +180,21 @@ document.getElementById('meterMax').textContent = POWER_MAX + ' W';
 
 const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
 
-// Colour along the helix: blue -> purple -> pink
-function helixColour(t) {
-  const stops = [[56, 189, 248], [139, 92, 246], [244, 114, 182]];
-  const s = t < 0.5 ? 0 : 1;
-  const k = t < 0.5 ? t * 2 : (t - 0.5) * 2;
-  return stops[s].map((c, i) => Math.round(c + (stops[s + 1][i] - c) * k));
+// Colours: one strand dark blue, the other yellow
+const HELIX_BLUE   = [30, 64, 175];
+const HELIX_YELLOW = [234, 179, 8];
+function helixColour(kind, along) {
+  if (kind === 0) return HELIX_BLUE;                                 // strand A
+  if (kind === 1) return HELIX_YELLOW;                               // strand B
+  if (kind === 2) return along < 0.5 ? HELIX_BLUE : HELIX_YELLOW;    // rung: half and half
+  return Math.random() < 0.5 ? HELIX_BLUE : HELIX_YELLOW;            // dust: a mix of both
 }
 
 // Build the particles once
 (function buildHelix() {
   const STEPS = 70;   // number of "rungs" (base pairs)
   function make(t, kind, along) {
-    const [r, g, b] = helixColour(clamp(t));
+    const [r, g, b] = helixColour(kind, along);
     return {
       t, kind, along, r, g, b,
       jx: Math.random() - 0.5, jy: Math.random() - 0.5, jz: Math.random() - 0.5,
@@ -218,7 +263,6 @@ function drawHelix(now) {
   const cosL = Math.cos(lean), sinL = Math.sin(lean);
   const cosT = Math.cos(helix.tilt), sinT = Math.sin(helix.tilt);
 
-  ctx.globalCompositeOperation = 'lighter';  // overlapping particles glow
   for (const q of helix.particles) {
     const a = q.t * TURNS * 2 * Math.PI + helix.rot;
     let x, z, y = (q.t - 0.5) * len;
@@ -260,13 +304,12 @@ function drawHelix(now) {
     }
 
     const depth = clamp((z2 + R) / (2 * R));               // 0 = front, 1 = back
-    const alpha = clamp((0.25 + 0.55 * L - (q.kind === 3 ? 0.1 : 0)) * (1.1 - 0.5 * depth), 0.05, 1);
+    const alpha = clamp((0.45 + 0.45 * L - (q.kind === 3 ? 0.15 : 0)) * (1.1 - 0.5 * depth), 0.08, 0.95);
     ctx.fillStyle = `rgba(${q.r}, ${q.g}, ${q.b}, ${alpha})`;
     ctx.beginPath();
     ctx.arc(px, py, q.size * sc * (0.8 + 0.6 * L), 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.globalCompositeOperation = 'source-over';
 }
 
 // ---- Touch / mouse controls ----
@@ -296,6 +339,161 @@ function drawHelix(now) {
   c.addEventListener('pointercancel', () => { helix.dragging = false; });
   c.addEventListener('pointerleave', () => { helix.mouse = null; });
 })();
+
+// =====================================================================
+//  History graph (data is saved on the ESP32, so you see what happened
+//  even while nobody had the page open)
+// =====================================================================
+const hist = {
+  canvas: document.getElementById('histChart'),
+  data: null,                  // { every: 5, p: [...], v: [...], i: [...] }
+  what: 'p',                   // 'p' power, 'v' voltage, 'i' current
+  minutes: 60,
+  units: { p: 'W', v: 'V', i: 'mA' },
+  colors: { p: '#1e40af', v: '#1d4ed8', i: '#eab308' },
+  hover: null,                 // x position of your finger / cursor
+};
+
+async function loadHistory() {
+  try {
+    hist.data = DEMO ? fakeHistory() : await (await fetch('/history', { cache: 'no-store' })).json();
+    drawHistory();
+  } catch (e) {
+    document.getElementById('histNote').textContent = 'Could not load history';
+  }
+}
+
+function fmtAgo(sec) {
+  if (sec < 60) return Math.round(sec) + ' s ago';
+  return (sec / 60).toFixed(sec < 600 ? 1 : 0) + ' min ago';
+}
+
+function drawHistory() {
+  const c = hist.canvas;
+  const ctx = c.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== w * dpr || c.height !== h * dpr) { c.width = w * dpr; c.height = h * dpr; }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const note = document.getElementById('histNote');
+  if (!hist.data) return;
+
+  const every = hist.data.every;
+  const all = hist.data[hist.what];
+  const n = Math.min(all.length, Math.round(hist.minutes * 60 / every));
+  const pts = all.slice(all.length - n);              // newest is last
+  const slots = Math.round(hist.minutes * 60 / every); // full width = chosen time range
+  const unit = hist.units[hist.what];
+  const color = hist.colors[hist.what];
+
+  const nums = pts.filter(v => v !== null);
+  if (!nums.length) {
+    note.textContent = 'No readings saved yet - history fills up over time (one sample every ' + every + ' s)';
+    return;
+  }
+  note.textContent = 'Saved on the ESP32 · one sample every ' + every + ' s · ' +
+                     Math.round(pts.length * every / 60) + ' min recorded so far';
+
+  // Axes
+  const L = 52, R = 10, T = 10, B = 24;               // margins
+  let lo = Math.min(...nums), hi = Math.max(...nums);
+  if (hi - lo < 1e-6) { hi += 1; lo -= 1; }
+  const pad = (hi - lo) * 0.15; hi += pad; lo -= pad;
+  const xOf = (k) => L + ((slots - pts.length + k) / (slots - 1)) * (w - L - R);
+  const yOf = (v) => T + (1 - (v - lo) / (hi - lo)) * (h - T - B);
+
+  // Grid + labels
+  ctx.font = '11px -apple-system, sans-serif';
+  ctx.fillStyle = '#8a8a99';
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.07)';
+  ctx.lineWidth = 1;
+  ctx.textAlign = 'right';
+  for (let g = 0; g <= 3; g++) {
+    const v = lo + (hi - lo) * g / 3, y = yOf(v);
+    ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(w - R, y); ctx.stroke();
+    ctx.fillText(v.toFixed(Math.abs(hi) >= 100 ? 0 : 2) + unit, L - 6, y + 4);
+  }
+  ctx.textAlign = 'center';
+  [[0, '-' + hist.minutes + ' min'], [0.5, '-' + hist.minutes / 2 + ' min'], [1, 'now']].forEach(([f, t]) => {
+    ctx.fillText(t, L + f * (w - L - R), h - 6);
+  });
+
+  // Line (breaks where there was no data), with a soft fill underneath
+  const grad = ctx.createLinearGradient(0, T, 0, h - B);
+  grad.addColorStop(0, color + '33');
+  grad.addColorStop(1, color + '00');
+  let run = [];
+  const flush = () => {
+    if (run.length > 1) {
+      ctx.beginPath();
+      ctx.moveTo(run[0][0], h - B);
+      run.forEach(([x, y]) => ctx.lineTo(x, y));
+      ctx.lineTo(run[run.length - 1][0], h - B);
+      ctx.fillStyle = grad; ctx.fill();
+      ctx.beginPath();
+      run.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
+    } else if (run.length === 1) {
+      ctx.beginPath(); ctx.arc(run[0][0], run[0][1], 2, 0, Math.PI * 2);
+      ctx.fillStyle = color; ctx.fill();
+    }
+    run = [];
+  };
+  pts.forEach((v, k) => (v === null ? flush() : run.push([xOf(k), yOf(v)])));
+  flush();
+
+  // Hover / touch: show the value at that moment
+  if (hist.hover !== null) {
+    let best = -1, bestD = 1e9;
+    pts.forEach((v, k) => {
+      if (v === null) return;
+      const d = Math.abs(xOf(k) - hist.hover);
+      if (d < bestD) { bestD = d; best = k; }
+    });
+    if (best >= 0 && bestD < 30) {
+      const x = xOf(best), y = yOf(pts[best]);
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, h - B); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = color; ctx.fill();
+      const label = pts[best].toFixed(2) + unit + ' · ' + fmtAgo((pts.length - 1 - best) * every);
+      ctx.font = '600 12px -apple-system, sans-serif';
+      const tw = ctx.measureText(label).width + 14;
+      const bx = Math.min(Math.max(x - tw / 2, L), w - R - tw);
+      ctx.fillStyle = '#16161d';
+      ctx.beginPath(); ctx.roundRect(bx, T, tw, 22, 6); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+      ctx.fillText(label, bx + tw / 2, T + 15);
+    }
+  }
+}
+
+// Buttons: Power / Voltage / Current and 10 / 30 / 60 min
+function setupTabs(id, onPick) {
+  const box = document.getElementById(id);
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    box.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    onPick(b);
+    drawHistory();
+  });
+}
+setupTabs('histWhat', (b) => { hist.what = b.dataset.k; });
+setupTabs('histRange', (b) => { hist.minutes = Number(b.dataset.m); });
+
+hist.canvas.addEventListener('pointermove', (e) => {
+  hist.hover = e.clientX - hist.canvas.getBoundingClientRect().left;
+  drawHistory();
+});
+hist.canvas.addEventListener('pointerleave', () => { hist.hover = null; drawHistory(); });
+window.addEventListener('resize', drawHistory);
+
+loadHistory();
+setInterval(loadHistory, 5000);   // new sample every 5 s
 
 // ---------- Animation loop (about 60 times a second) ----------
 function animate(ms) {

@@ -7,8 +7,6 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h1>Live Sensor Data</h1>
-
   <div class="layout">
 
     <!-- Top left: voltage wave -->
@@ -34,11 +32,30 @@
     <!-- Right, full height: real power -->
     <div class="card panel-p">
       <h2>Real Power</h2>
-        <div class="helix-box"><canvas id="helix" class="helix"></canvas></div>
+      <div class="helix-box"><canvas id="helix" class="helix"></canvas></div>
       <div id="rP" class="value big">--</div>
       <div class="meter"><div id="meterFill" class="meter-fill"></div></div>
       <div class="meter-labels"><span>0 W</span><span id="meterMax">5 W</span></div>
       <div class="hint">Drag to spin · Tap to burst</div>
+    </div>
+
+    <!-- Bottom, full width: history saved on the ESP32 -->
+    <div class="card panel-h">
+      <div class="hist-head">
+        <h2>History</h2>
+        <div class="tabs" id="histWhat">
+          <button data-k="p" class="on">Power</button>
+          <button data-k="v">Voltage</button>
+          <button data-k="i">Current</button>
+        </div>
+        <div class="tabs" id="histRange">
+          <button data-m="10">10 min</button>
+          <button data-m="30">30 min</button>
+          <button data-m="60" class="on">60 min</button>
+        </div>
+      </div>
+      <div class="hist-box"><canvas id="histChart" class="hist-chart"></canvas></div>
+      <div class="hist-note" id="histNote">Loading history…</div>
     </div>
 
   </div>
