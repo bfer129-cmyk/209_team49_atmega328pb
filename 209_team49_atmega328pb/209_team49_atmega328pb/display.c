@@ -95,18 +95,6 @@ void display_init(void)
 		(1 << SH_ST_PIN)
 	);
 
-	DDRB |=
-		(1 << voltage_LED) |
-		(1 << current_LED) |
-		(1 << power_LED) |
-		(1 << energy_LED);
-
-	PORTB &= ~(
-		(1 << voltage_LED) |
-		(1 << current_LED) |
-		(1 << power_LED) |
-		(1 << energy_LED)
-	);
 }
 
 
@@ -232,7 +220,7 @@ void display_timer2_init(void)
 		(1 << CS22);
 
 	OCR2A =
-		155;
+		77;
 
 	TCNT2 =
 		0;
@@ -270,47 +258,7 @@ ISR(TIMER2_COMPA_vect)
 }
 
 
-//---- Select V I P E LED ----
-static void display_select_led(uint8_t mode)
-{
-	PORTB &= ~(
-		(1 << voltage_LED) |
-		(1 << current_LED) |
-		(1 << power_LED) |
-		(1 << energy_LED)
-	);
 
-	switch (mode)
-	{
-		case 0:
-
-			PORTB |=
-				(1 << voltage_LED);
-
-			break;
-
-		case 1:
-
-			PORTB |=
-				(1 << current_LED);
-
-			break;
-
-		case 2:
-
-			PORTB |=
-				(1 << power_LED);
-
-			break;
-
-		case 3:
-
-			PORTB |=
-				(1 << energy_LED);
-
-			break;
-	}
-}
 
 
 //---- Show next V I P E value ----
@@ -318,9 +266,6 @@ void display_next_value(void)
 {
 	static uint8_t display_mode = 0;
 
-	display_select_led(
-		display_mode
-	);
 
 	switch (display_mode)
 	{

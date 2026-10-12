@@ -27,7 +27,6 @@ volatile uint8_t freq_ready = 0;
 volatile uint8_t first_sample_freq = 1;
 
 static volatile uint8_t sample_index = 0;
-static volatile uint8_t adc_channel = 0;
 static volatile uint8_t capturing = 0;
 
 static volatile uint8_t timer0_overflow_count = 0;
@@ -37,6 +36,17 @@ static volatile uint8_t discard_first_sample = 0;
 static volatile uint32_t bias_sum = 0;
 static volatile uint8_t bias_count = 0;
 static volatile uint8_t bias_first_conversion = 1;
+
+typedef enum
+{
+	STATE_VOLTAGE,
+	STATE_CURRENT,
+	STATE_REST
+
+} MeasurementState;
+
+static volatile MeasurementState measurement_state =
+STATE_VOLTAGE;
 
 
 //---- Initialize Timer1 ----
@@ -67,17 +77,17 @@ void timer1_start(void)
 	TCNT1 = 0;
 
 	TIFR1 =
-		(1 << OCF1A);
+	(1 << OCF1A);
 
 	TIMSK1 |=
-		(1 << OCIE1A);
+	(1 << OCIE1A);
 
 	TCCR1B =
-		(1 << WGM12) |
-		(1 << CS10);
+	(1 << WGM12) |
+	(1 << CS11);
 
 	ADCSRA |=
-		(1 << ADSC);
+	(1 << ADSC);
 }
 
 
@@ -180,6 +190,12 @@ void zc_init(void)
 //---- Initialize ADC ----
 void adc_init(void)
 {
+	//DDRB |=
+	//(1 << DEBUG_PIN);
+//
+	//PORTB &=
+	//~(1 << DEBUG_PIN);
+	
 	ADMUX =
 		(1 << REFS0) |
 		(1 << MUX1);
@@ -263,60 +279,76 @@ ISR(ADC_vect)
 		return;
 	}
 
-	if (!capturing)
-	{
-		return;
-	}
-
-	if (adc_channel == 0)
-	{
-		v_samples[sample_index] =
-			ADC;
-	}
-	else
-	{
-		i_samples[sample_index] =
-			ADC;
-	}
-
-	sample_index++;
-
-	if (sample_index >= SAMPLES_PER_CHANNEL)
-	{
-		sample_index = 0;
-
-		timer1_stop();
-
-		capturing = 0;
-
-		if (adc_channel == 0)
+		if (!capturing)
 		{
-			adc_channel = 1;
+			return;
+		}
 
-			ADMUX &= ~(
+if (measurement_state == STATE_VOLTAGE)
+{
+	v_samples[sample_index] =
+	ADC;
+
+	//PORTB ^=
+	//(1 << DEBUG_PIN);
+}
+else if (measurement_state == STATE_CURRENT)
+{
+	i_samples[sample_index] =
+	ADC;
+
+	//PORTB ^=
+	//(1 << DEBUG_PIN);
+}
+
+
+		sample_index++;
+
+
+		if (sample_index >= SAMPLES_PER_CHANNEL)
+		{
+			sample_index = 0;
+
+			timer1_stop();
+
+			capturing = 0;
+
+
+			if (measurement_state == STATE_VOLTAGE)
+			{
+				measurement_state =
+				STATE_CURRENT;
+
+				ADMUX &= ~(
 				(1 << MUX3) |
 				(1 << MUX2) |
 				(1 << MUX1) |
 				(1 << MUX0)
-			);
+				);
 
-			ADMUX |=
+				ADMUX |=
 				(1 << MUX0);
-		}
-		else
-		{
-			adc_channel = 0;
+			}
+			else if (measurement_state == STATE_CURRENT)
+			{
+				measurement_state =
+				STATE_REST;
 
-			ADMUX &= ~(
+				samples_ready = 1;
+
+				ADMUX &= ~(
 				(1 << MUX3) |
 				(1 << MUX2) |
 				(1 << MUX1) |
 				(1 << MUX0)
-			);
+				);
 
-			samples_ready = 1;
+				discard_first_sample = 1;
+
+				ADCSRA |=
+				(1 << ADSC);
+			}
 		}
-	}
 }
 
 
@@ -378,26 +410,38 @@ ISR(INT0_vect)
 		}
 	}
 
-	if (bias_collection)
-	{
-		return;
-	}
+		if (bias_collection)
+		{
+			return;
+		}
 
-	if (samples_ready)
-	{
-		return;
-	}
 
-	if (capturing)
-	{
-		return;
-	}
+		if (capturing)
+		{
+			return;
+		}
 
-	capturing = 1;
 
-	sample_index = 0;
+		if (measurement_state == STATE_REST)
+		{
+			measurement_state =
+			STATE_VOLTAGE;
 
-	timer1_start();
+			return;
+		}
+
+
+		if (samples_ready)
+		{
+			return;
+		}
+
+
+		capturing = 1;
+
+		sample_index = 0;
+
+		timer1_start();
 }
 
 

@@ -10,8 +10,8 @@
 
 #define F_CPU 2000000UL
 
-#define SAMPLES_PER_CHANNEL 25
-#define OCR1A_VALUE 159
+#define SAMPLES_PER_CHANNEL 15
+#define OCR1A_VALUE 19
 
 #define BIAS_SAMPLES 32
 
@@ -27,14 +27,14 @@
 #define BAUD_PRESCALE 12
 #define TX_BUFFER_SIZE 128
 
-#define Ra 56000.0f
+#define Ra 55810.0f
 #define Rb 2700.0f
 
 #define RV_IN 8200.0f
 #define RV_FB 8200.0f
 
-#define RI_IN 3300.0f
-#define RI_FB 8200.0f
+#define RI_IN 3345.0f
+#define RI_FB 8226.0f
 
 #define Rs 0.5f
 
@@ -52,9 +52,8 @@
 #define SH_DS_PIN PC4
 #define SH_ST_PIN PC5
 
-#define voltage_LED PB0
-#define current_LED PB1
-#define power_LED PB2
-#define energy_LED PB3
+#define OUTPUT_SAMPLES 0
+
+#define DEBUG_PIN PB3
 
 #endif

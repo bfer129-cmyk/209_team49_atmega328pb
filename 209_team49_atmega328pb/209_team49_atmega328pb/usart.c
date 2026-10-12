@@ -707,7 +707,7 @@ void average_and_store(void)
 	{
 		uint32_t elapsed_ms =
 		(
-		2UL *
+		3UL *
 		CYCLES_TO_AVERAGE *
 		10000UL
 		)
@@ -779,6 +779,10 @@ void main_processing(void)
 {
 	if (samples_ready)
 	{
+		if (OUTPUT_SAMPLES)
+		{
+			usart_transmit_samples();
+		}
 		process_adc_samples();
 
 		samples_ready = 0;
@@ -1209,4 +1213,91 @@ char *label
 	usart_transmit_array(
 	"mWh\r\n"
 	);
+}
+
+//---- Transmit ADC samples ----
+void usart_transmit_samples(void)
+{
+
+	char buffer[8];
+
+
+	usart_transmit_array(
+	"V_samples:\r\n"
+	);
+
+
+	for (
+	uint8_t i = 0;
+	i < SAMPLES_PER_CHANNEL;
+	i++
+	)
+	{
+		utoa(
+		v_samples[i],
+		buffer,
+		10
+		);
+
+		usart_transmit_array(
+		buffer
+		);
+
+
+		if (
+		i <
+		(SAMPLES_PER_CHANNEL - 1)
+		)
+		{
+			usart_transmit_array(
+			","
+			);
+		}
+	}
+
+
+	usart_transmit_array(
+	"\r\n"
+	);
+
+
+	usart_transmit_array(
+	"I_samples:\r\n"
+	);
+
+
+	for (
+	uint8_t i = 0;
+	i < SAMPLES_PER_CHANNEL;
+	i++
+	)
+	{
+		utoa(
+		i_samples[i],
+		buffer,
+		10
+		);
+
+		usart_transmit_array(
+		buffer
+		);
+
+
+		if (
+		i <
+		(SAMPLES_PER_CHANNEL - 1)
+		)
+		{
+			usart_transmit_array(
+			","
+			);
+		}
+	}
+
+
+	usart_transmit_array(
+	"\r\n\r\n"
+	);
+
+
 }

@@ -49,6 +49,7 @@ int main(void)
 		main_processing();
 
 		if (power_result_ready)
+		
 		{
 			send_power_data_simple();
 
