@@ -1,10 +1,22 @@
+/* ---------- Colours (change these to restyle everything) ---------- */
+:root {
+  --page:   #ececef;   /* page background */
+  --card:   #ffffff;   /* boxes */
+  --text:   #16161d;   /* main text */
+  --muted:  #8a8a99;   /* small labels */
+  --accent: #1d4ed8;   /* voltage blue */
+  --amber:  #ca8a04;   /* current */
+}
+
 body {
   font-family: -apple-system, sans-serif;
-  background: #1e1e2e;
-  color: #f5f5f5;
+  background: var(--page);
+  color: var(--text);
   text-align: center;
-  padding: 40px 16px;
+  padding: 20px 16px;
 }
+
+h1 { font-weight: 700; letter-spacing: -0.5px; }
 
 /* 2 columns: left = V and I stacked, right = Real Power (full height) */
 .layout {
@@ -21,14 +33,13 @@ body {
   grid-row: 1 / span 2;
   display: flex;
   flex-direction: column;
-  justify-content: center;
 }
 
 .card {
-  background: #2a2a3d;
-  border-radius: 16px;
+  background: var(--card);
+  border-radius: 20px;
   padding: 20px 16px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.06);
 }
 
 h2 {
@@ -52,25 +63,118 @@ h2 {
 }
 
 .label {
-  color: #a0a0b8;
+  color: var(--muted);
   font-size: 14px;
 }
 
 .value {
   font-size: 1.6em;
   font-weight: bold;
-  color: #7dd3fc;
+  color: var(--accent);
   margin-top: 8px;
 }
-.amber { color: #fbbf24; }
+.amber { color: var(--amber); }
 
-.big { font-size: 3em; }
+.big { font-size: 3em; margin-top: 4px; color: #1e40af; }
+
+/* ---------- Real Power helix ---------- */
+.helix-box {              /* fixed frame: the drawing can never resize the box */
+  position: relative;
+  flex: 1;
+  min-height: 320px;
+}
+.helix {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: pan-y;      /* sideways drag spins it, up/down still scrolls the page */
+}
+.helix:active { cursor: grabbing; }
+
+.meter {
+  height: 6px;
+  background: #ececef;
+  border-radius: 999px;
+  overflow: hidden;
+  margin: 12px 8px 4px;
+}
+.meter-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #1e40af, #3b82f6, #eab308);
+  border-radius: 999px;
+  transition: width 0.5s ease;
+}
+.meter-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0 8px;
+}
+.hint {
+  font-size: 12px;
+  color: #b0b0be;
+  margin-top: 10px;
+}
+
+/* ---------- History ---------- */
+.panel-h { grid-column: 1 / span 2; grid-row: 3; }
+.hist-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.hist-head h2 { margin: 0 auto 0 4px; }
+.tabs {
+  display: flex;
+  background: #f1f1f4;
+  border-radius: 999px;
+  padding: 3px;
+}
+.tabs button {
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--muted);
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.tabs button.on {
+  background: #fff;
+  color: var(--text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+}
+.hist-box {               /* fixed frame, same trick as the helix */
+  position: relative;
+  height: 220px;
+}
+.hist-chart {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+}
+.hist-note {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 6px;
+}
 
 /* On a phone: stack everything in one column */
 @media (max-width: 600px) {
   .layout { grid-template-columns: 1fr; }
-  .panel-v, .panel-i, .panel-p { grid-column: 1; grid-row: auto; }
+  .panel-v, .panel-i, .panel-p, .panel-h { grid-column: 1; grid-row: auto; }
+  .hist-head h2 { width: 100%; margin-bottom: 4px; }
   .wave { height: 140px; }
+  .helix-box { min-height: 280px; }
   .value { font-size: 1.3em; }
   .big { font-size: 2.5em; }
 }
