@@ -1,7 +1,9 @@
 #include <avr/io.h>
 #include <avr/interrupt.h>
+#include <util/atomic.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <math.h>
 
 #include "usart.h"
 #include "adc.h"
@@ -11,6 +13,11 @@ static int32_t A_V;
 static int32_t A_I;
 
 static int32_t V_OFFSET;
+
+#if VSENSE_R4_TO_GND
+// c / 10 in Q10: v_cV += i_mA x c[ohm] / 10  (mA x ohm = mV, /10 = cV)
+#define V_CORR_K ((int32_t)(VSENSE_CORR_OHMS * 102.4f + 0.5f))
+#endif
 static int32_t I_OFFSET;
 
 static int64_t v_sq_sum = 0;
@@ -252,36 +259,6 @@ static uint16_t isqrt32(uint32_t n)
 }
 
 
-//---- Calculate 64 bit square root ----
-static uint32_t isqrt64(uint64_t n)
-{
-	if (n == 0)
-	{
-		return 0;
-	}
-
-	uint64_t x =
-	n;
-
-	uint64_t y =
-	(x + 1) /
-	2;
-
-	while (y < x)
-	{
-		x =
-		y;
-
-		y =
-		(x + n / x) /
-		2;
-	}
-
-	return
-	(uint32_t)x;
-}
-
-
 //---- Find interpolated rising zero crossing ----
 static int32_t find_zero_crossing_milli(
 volatile uint16_t *samples
@@ -455,6 +432,14 @@ void process_adc_samples(void)
 
 	uint16_t i_peak_cycle = 0;
 
+	// Per-block sums fit in int32 (2180 cV squared x 16 = 7.6e7),
+	// which avoids slow 64-bit multiplies on every sample.
+	int32_t v_sq_block = 0;
+
+	int32_t i_sq_block = 0;
+
+	int32_t p_block = 0;
+
 	for (
 	uint8_t i = 0;
 	i < SAMPLES_PER_CHANNEL;
@@ -480,6 +465,18 @@ void process_adc_samples(void)
 		)
 		>> A_SHIFT
 		);
+
+#if VSENSE_R4_TO_GND
+		// Original wiring: the amp subtracts the full shunt voltage, so
+		// v_cV here is Vin - 21.6 x V_shunt. Add back the over-subtracted
+		// part: V_load = V_m + c x i. i_samples[i] is at the same point of
+		// the (next) cycle, the same pairing the power sum already uses.
+		v_cV +=
+		(int16_t)(
+		((int32_t)i_mA * V_CORR_K) >>
+		10
+		);
+#endif
 
 		uint16_t av =
 		(v_cV >= 0)
@@ -507,18 +504,27 @@ void process_adc_samples(void)
 			ai;
 		}
 
-		v_sq_sum +=
-		(int64_t)v_cV *
-		(int64_t)v_cV;
+		v_sq_block +=
+		(int32_t)v_cV *
+		v_cV;
 
-		i_sq_sum +=
-		(int64_t)i_mA *
-		(int64_t)i_mA;
+		i_sq_block +=
+		(int32_t)i_mA *
+		i_mA;
 
-		p_sum +=
-		(int64_t)v_cV *
-		(int64_t)i_mA;
+		p_block +=
+		(int32_t)v_cV *
+		i_mA;
 	}
+
+	v_sq_sum +=
+	v_sq_block;
+
+	i_sq_sum +=
+	i_sq_block;
+
+	p_sum +=
+	p_block;
 
 	if (v_peak_cycle > v_peak_max)
 	{
@@ -643,34 +649,32 @@ void average_and_store(void)
 		1000;
 	}
 
-	uint32_t q_raw = 0;
+	// Q = sqrt(S^2 - P^2) in cW: fits in uint32, much faster than 64-bit
+	uint16_t q_cW = 0;
 
-	if (s_raw > p_raw)
+	if (s_cW > p_cW)
 	{
-		uint64_t s2_raw =
-		(uint64_t)s_raw *
-		(uint64_t)s_raw;
-
-		uint64_t p2_raw =
-		(uint64_t)p_raw *
-		(uint64_t)p_raw;
-
-		q_raw =
-		isqrt64(
-		s2_raw -
-		p2_raw
+		q_cW =
+		isqrt32(
+		(uint32_t)s_cW * s_cW -
+		(uint32_t)p_cW * p_cW
 		);
 	}
-
-	uint16_t q_cW =
-	(uint16_t)(
-	(q_raw + 500UL) /
-	1000UL
-	);
 
 	int32_t theta_millideg =
 	phase_sum_millideg /
 	(int32_t)cycle_count;
+
+#if VSENSE_R4_TO_GND
+	// The raw V samples cross zero at V_m, not V_load, so the zero-crossing
+	// phase is off. Use PF instead (magnitude only).
+	theta_millideg =
+	(int32_t)(
+	acosf(pf_milli / 1000.0f) *
+	57295.78f +
+	0.5f
+	);
+#endif
 
 	if (freq_ready)
 	{
@@ -696,6 +700,34 @@ void average_and_store(void)
 			10UL /
 			freq_counts_sum
 			);
+
+			// Match the sample period to the measured frequency so the
+			// 16 samples span exactly one cycle (Timer1 ticks = 0.5 us).
+			// 500 Hz -> 250 ticks; 490-510 Hz -> 255-245 ticks.
+			uint32_t ticks =
+			(
+			(uint32_t)F_CPU *
+			10UL /
+			power_data.average_freq +
+			SAMPLES_PER_CHANNEL / 2
+			) /
+			SAMPLES_PER_CHANNEL;
+
+			if (ticks < SAMPLE_TICKS_MIN)
+			{
+				ticks = SAMPLE_TICKS_MIN;
+			}
+
+			if (ticks > SAMPLE_TICKS_MAX)
+			{
+				ticks = SAMPLE_TICKS_MAX;
+			}
+
+			ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+			{
+				ocr1a_next =
+				(uint16_t)(ticks - 1);
+			}
 		}
 
 		freq_ready = 0;
@@ -703,12 +735,25 @@ void average_and_store(void)
 		timer0_start();
 	}
 
+	// Real mains cycles since the last update (counted in INT0).
+	// Blocks don't always take 3 cycles: processing and UART can
+	// make the main loop skip zero crossings.
+	uint16_t elapsed_cycles;
+
+	ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+	{
+		elapsed_cycles =
+		zc_energy_cycles;
+
+		zc_energy_cycles = 0;
+	}
+
 	if (power_data.average_freq > 0)
 	{
+		// average_freq is in 0.1 Hz: one cycle = 10000 / f ms
 		uint32_t elapsed_ms =
 		(
-		3UL *
-		CYCLES_TO_AVERAGE *
+		(uint32_t)elapsed_cycles *
 		10000UL
 		)
 		/
@@ -738,8 +783,20 @@ void average_and_store(void)
 	power_data.current_rms_mA =
 	i_rms_mA;
 
+#if IPEAK_FROM_RMS
+	power_data.current_peak_mA =
+	(uint16_t)(
+	(
+	(uint32_t)i_rms_mA *
+	1414UL +
+	500UL
+	) /
+	1000UL
+	);
+#else
 	power_data.current_peak_mA =
 	i_peak_max;
+#endif
 
 	power_data.real_power_cW =
 	p_cW;

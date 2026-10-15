@@ -101,13 +101,15 @@ void display_init(void)
 //---- Shift segment byte ----
 static void shift_byte(uint8_t pattern)
 {
+	// Test the top bit and shift the byte: (1 << bit) with a variable
+	// bit compiles to a slow shift loop on AVR.
 	for (
-		int8_t bit = 7;
-		bit >= 0;
-		bit--
+		uint8_t i = 0;
+		i < 8;
+		i++
 	)
 	{
-		if (pattern & (1 << bit))
+		if (pattern & 0x80)
 		{
 			PORTC |=
 				(1 << SH_DS_PIN);
@@ -123,6 +125,8 @@ static void shift_byte(uint8_t pattern)
 
 		PORTC &=
 			~(1 << SH_CP_PIN);
+
+		pattern <<= 1;
 	}
 
 	PORTC |=
@@ -234,7 +238,10 @@ void display_timer2_init(void)
 
 
 //---- Multiplex display digit ----
-ISR(TIMER2_COMPA_vect)
+// ISR_NOBLOCK re-enables interrupts straight away, so INT0 (the
+// capture trigger) and the sampling ISRs can interrupt the display
+// instead of waiting for it. At 500 Hz, 1 degree is only 5.6 us.
+ISR(TIMER2_COMPA_vect, ISR_NOBLOCK)
 {
 	PORTD |=
 		digit_masks[0] |
@@ -261,7 +268,7 @@ ISR(TIMER2_COMPA_vect)
 
 
 
-//---- Show next V I P E value ----
+//---- Show next value: Vrms, I peak, P (spec) ----
 void display_next_value(void)
 {
 	static uint8_t display_mode = 0;
@@ -271,6 +278,7 @@ void display_next_value(void)
 	{
 		case 0:
 
+			// Vrms as xx.xx V
 			display_set_number(
 				power_data.voltage_rms_cV,
 				2
@@ -280,8 +288,9 @@ void display_next_value(void)
 
 		case 1:
 
+			// Spec asks for current in mA peak, not rms
 			display_set_number(
-				power_data.current_rms_mA,
+				power_data.current_peak_mA,
 				0
 			);
 
@@ -289,41 +298,19 @@ void display_next_value(void)
 
 		case 2:
 
+			// Real power as xx.xx W
 			display_set_number(
 				power_data.real_power_cW,
 				2
 			);
 
 			break;
-
-		case 3:
-
-			if (
-				power_data.energy_mWh >
-				9999UL
-			)
-			{
-				display_set_number(
-					9999,
-					0
-				);
-			}
-			else
-			{
-				display_set_number(
-					(uint16_t)
-					power_data.energy_mWh,
-					0
-				);
-			}
-
-			break;
 	}
 
 	display_mode++;
 
-	if (display_mode >= 4)
+	if (display_mode >= 3)
 	{
 		display_mode = 0;
 	}
-}
+}

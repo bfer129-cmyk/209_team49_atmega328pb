@@ -97,4 +97,4 @@ void send_power_data_simple(void);
 
 void usart_transmit_samples(void);
 
-#endif
+#endif

@@ -26,6 +26,15 @@ volatile uint8_t freq_index = 0;
 volatile uint8_t freq_ready = 0;
 volatile uint8_t first_sample_freq = 1;
 
+volatile uint16_t zc_energy_cycles = 0;
+volatile uint16_t zc_scroll_cycles = 0;
+
+// Sample period for the next capture, matched to the measured frequency
+// so the 16 samples always span one cycle. Applied in timer1_start.
+volatile uint16_t ocr1a_next = OCR1A_VALUE;
+
+static volatile uint8_t last_tcnt0 = 0;
+
 static volatile uint8_t sample_index = 0;
 static volatile uint8_t capturing = 0;
 
@@ -70,11 +79,14 @@ void timer1_init(void)
 //---- Start Timer1 sampling ----
 void timer1_start(void)
 {
-	display_pause();
-
-	usart_pause();
+	// Display and UART keep running: the display ISR is now
+	// preemptible (ISR_NOBLOCK), so pausing only caused flicker.
 
 	TCNT1 = 0;
+
+	// Timer1 is stopped here, so OCR1A is safe to change
+	OCR1A =
+	ocr1a_next;
 
 	TIFR1 =
 	(1 << OCF1A);
@@ -84,7 +96,7 @@ void timer1_start(void)
 
 	TCCR1B =
 	(1 << WGM12) |
-	(1 << CS11);
+	TIMER1_CLOCK_BITS;
 
 	ADCSRA |=
 	(1 << ADSC);
@@ -108,10 +120,6 @@ void timer1_stop(void)
 
 	TIFR1 =
 		(1 << OCF1A);
-
-	display_resume();
-
-	usart_resume();
 }
 
 
@@ -203,10 +211,15 @@ void adc_init(void)
 	ADCSRA =
 		(1 << ADEN) |
 		(1 << ADIE) |
-		(1 << ADPS1) |
-		(1 << ADPS0);
+		ADC_PRESCALER_BITS;
 
 	ADCSRB = 0;
+
+	// Digital input buffers off on the analogue pins (less noise)
+	DIDR0 =
+		(1 << ADC0D) |
+		(1 << ADC1D) |
+		(1 << ADC2D);
 
 	timer1_init();
 
@@ -369,26 +382,28 @@ ISR(TIMER1_COMPA_vect)
 //---- Process voltage zero crossing ----
 ISR(INT0_vect)
 {
+	// Real elapsed mains cycles, for energy and the 1 s LCD scroll
+	zc_energy_cycles++;
+
+	zc_scroll_cycles++;
+
 	if (!freq_ready)
 	{
+		// One 500 Hz cycle is ~62.5 Timer0 counts, well under 256, so
+		// an 8-bit difference of a free-running TCNT0 is enough.
+		// (Writing TCNT0 = 0 here lost the ISR's own run time every
+		// cycle, which read about 1 % high at 500 Hz.)
+		uint8_t now =
+			TCNT0;
+
 		if (first_sample_freq)
 		{
 			first_sample_freq = 0;
-
-			TCNT0 = 0;
-
-			timer0_overflow_count = 0;
 		}
 		else
 		{
 			freq_counts[freq_index] =
-				(uint16_t)TCNT0 +
-				(
-					(uint16_t)timer0_overflow_count *
-					256U
-				);
-
-			timer0_overflow_count = 0;
+				(uint8_t)(now - last_tcnt0);
 
 			freq_index++;
 
@@ -401,13 +416,12 @@ ISR(INT0_vect)
 
 				freq_ready = 1;
 
-				timer0_stop();
-
 				first_sample_freq = 1;
 			}
-
-			TCNT0 = 0;
 		}
+
+		last_tcnt0 =
+			now;
 	}
 
 		if (bias_collection)
@@ -449,4 +463,4 @@ ISR(INT0_vect)
 ISR(TIMER0_OVF_vect)
 {
 	timer0_overflow_count++;
-}
+}

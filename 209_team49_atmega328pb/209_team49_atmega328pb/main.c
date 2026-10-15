@@ -6,6 +6,7 @@
  */
 
 #include <avr/io.h>
+#include <util/atomic.h>
 
 #include "usart.h"
 #include "adc.h"
@@ -38,34 +39,33 @@ int main(void)
 		2
 	);
 
-	display_next_value();
-
-	static uint16_t display_counter = 0;
-
-	static const uint16_t display_threshold = 1;
-
 	while (1)
 	{
 		main_processing();
 
 		if (power_result_ready)
-		
 		{
 			send_power_data_simple();
 
 			power_result_ready = 0;
+		}
 
-			display_counter++;
+		// LCD scroll every 1 s, timed by mains cycles counted in INT0
+		uint8_t scroll_due = 0;
 
-			if (
-				display_counter >=
-				display_threshold
-			)
+		ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+		{
+			if (zc_scroll_cycles >= MAINS_CYCLES_PER_SCROLL)
 			{
-				display_counter = 0;
+				zc_scroll_cycles -= MAINS_CYCLES_PER_SCROLL;
 
-				display_next_value();
+				scroll_due = 1;
 			}
+		}
+
+		if (scroll_due)
+		{
+			display_next_value();
 		}
 	}
 

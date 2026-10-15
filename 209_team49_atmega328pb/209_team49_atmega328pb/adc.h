@@ -26,6 +26,11 @@ extern volatile uint8_t freq_index;
 extern volatile uint8_t freq_ready;
 extern volatile uint8_t first_sample_freq;
 
+extern volatile uint16_t zc_energy_cycles;
+extern volatile uint16_t zc_scroll_cycles;
+
+extern volatile uint16_t ocr1a_next;
+
 void adc_init(void);
 
 void timer1_init(void);
@@ -38,4 +43,4 @@ void timer0_stop(void);
 
 void zc_init(void);
 
-#endif
+#endif

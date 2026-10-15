@@ -26,4 +26,4 @@ void display_pause(void);
 
 void display_resume(void);
 
-#endif
+#endif
