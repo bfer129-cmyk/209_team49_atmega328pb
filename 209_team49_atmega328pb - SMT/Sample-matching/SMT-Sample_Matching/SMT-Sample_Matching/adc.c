@@ -1,5 +1,5 @@
 /*
- * adc.c
+ * adc.c  -  SMT board
  *
  * Created: 9/09/2026 2:45:02 pm
  * Author: fbrad
@@ -12,6 +12,11 @@
 #include "usart.h"
 #include "display.h"
 #include "config.h"
+
+// ADC6D is new on the 328PB; fall back to its bit number if the header lacks it
+#ifndef ADC6D
+#define ADC6D 6
+#endif
 
 volatile uint16_t v_samples[SAMPLES_PER_CHANNEL];
 volatile uint16_t i_samples[SAMPLES_PER_CHANNEL];
@@ -38,7 +43,7 @@ static volatile uint8_t last_tcnt0 = 0;
 static volatile uint8_t sample_index = 0;
 static volatile uint8_t capturing = 0;
 
-static volatile uint8_t timer0_overflow_count = 0;
+static volatile uint8_t last_zc_tcnt0 = 0;
 
 static volatile uint8_t discard_first_sample = 0;
 
@@ -132,8 +137,8 @@ void timer0_init(void)
 		(1 << CS01) |
 		(1 << CS00);
 
-	TIMSK0 =
-		(1 << TOIE0);
+	// No Timer0 interrupts: TCNT0 is only read (8-bit differences)
+	TIMSK0 = 0;
 
 	TCNT0 = 0;
 }
@@ -142,13 +147,8 @@ void timer0_init(void)
 //---- Start Timer0 ----
 void timer0_start(void)
 {
-	TCNT0 = 0;
-
-	timer0_overflow_count = 0;
-
-	TIFR0 =
-		(1 << TOV0);
-
+	// Timer0 free-runs and is never reset: the frequency and the
+	// zero-crossing lockout both use 8-bit differences of TCNT0.
 	TCCR0B =
 		(1 << CS01) |
 		(1 << CS00);
@@ -172,26 +172,42 @@ void timer0_stop(void)
 //---- Initialize voltage zero crossing ----
 void zc_init(void)
 {
-	DDRD &=
+#if ZC_SOURCE == 0
+
+	// Vzc (driven by U3B) on PB2: input, no pull-up.
+	// Pin-change interrupt fires on both edges; the ISR keeps rising ones.
+	DDRB &=
 		~(1 << VZC_PIN);
 
-	PORTD |=
-		(1 << VZC_PIN);
+	PORTB &=
+		~(1 << VZC_PIN);
 
-	EICRA &= ~(
-		(1 << ISC01) |
-		(1 << ISC00)
-	);
+	PCMSK0 |=
+		(1 << PCINT2);
 
-	EICRA |=
-		(1 << ISC01) |
-		(1 << ISC00);
+	PCIFR =
+		(1 << PCIF0);
 
-	EIFR =
-		(1 << INTF0);
+	PCICR |=
+		(1 << PCIE0);
 
-	EIMSK |=
-		(1 << INT0);
+#else
+
+	// Internal analogue comparator: AIN0 (PD6) = Vvm, AIN1 (PD7) = 2.5VB.
+	// Interrupt on the rising edge of the comparator output.
+	DIDR1 =
+		(1 << AIN0D) |
+		(1 << AIN1D);
+
+	ACSR =
+		(1 << ACI);
+
+	ACSR =
+		(1 << ACIE) |
+		(1 << ACIS1) |
+		(1 << ACIS0);
+
+#endif
 }
 
 
@@ -204,9 +220,10 @@ void adc_init(void)
 	//PORTB &=
 	//~(1 << DEBUG_PIN);
 	
+	// External AREF (tied to 5 V), first channel = 2.5VB for the bias
 	ADMUX =
-		(1 << REFS0) |
-		(1 << MUX1);
+		ADC_REF_BITS |
+		ADC_CH_BIAS;
 
 	ADCSRA =
 		(1 << ADEN) |
@@ -216,10 +233,11 @@ void adc_init(void)
 	ADCSRB = 0;
 
 	// Digital input buffers off on the analogue pins (less noise)
+	// (PC2-PC5 are the digit lines, so only ADC0, ADC1 and ADC6)
 	DIDR0 =
 		(1 << ADC0D) |
 		(1 << ADC1D) |
-		(1 << ADC2D);
+		(1 << ADC6D);
 
 	timer1_init();
 
@@ -270,12 +288,9 @@ ISR(ADC_vect)
 
 		bias_collection = 0;
 
-		ADMUX &= ~(
-			(1 << MUX3) |
-			(1 << MUX2) |
-			(1 << MUX1) |
-			(1 << MUX0)
-		);
+		ADMUX =
+			ADC_REF_BITS |
+			ADC_CH_V;
 
 		discard_first_sample = 1;
 
@@ -332,15 +347,9 @@ else if (measurement_state == STATE_CURRENT)
 				measurement_state =
 				STATE_CURRENT;
 
-				ADMUX &= ~(
-				(1 << MUX3) |
-				(1 << MUX2) |
-				(1 << MUX1) |
-				(1 << MUX0)
-				);
-
-				ADMUX |=
-				(1 << MUX0);
+				ADMUX =
+				ADC_REF_BITS |
+				ADC_CH_I;
 			}
 			else if (measurement_state == STATE_CURRENT)
 			{
@@ -349,12 +358,9 @@ else if (measurement_state == STATE_CURRENT)
 
 				samples_ready = 1;
 
-				ADMUX &= ~(
-				(1 << MUX3) |
-				(1 << MUX2) |
-				(1 << MUX1) |
-				(1 << MUX0)
-				);
+				ADMUX =
+				ADC_REF_BITS |
+				ADC_CH_V;
 
 				discard_first_sample = 1;
 
@@ -380,8 +386,20 @@ ISR(TIMER1_COMPA_vect)
 
 
 //---- Process voltage zero crossing ----
-ISR(INT0_vect)
+static void zc_rising_edge(void)
 {
+	// Ignore extra edges from noise near the crossing
+	uint8_t t_edge =
+		TCNT0;
+
+	if ((uint8_t)(t_edge - last_zc_tcnt0) < ZC_LOCKOUT_COUNTS)
+	{
+		return;
+	}
+
+	last_zc_tcnt0 =
+		t_edge;
+
 	// Real elapsed mains cycles, for energy and the 1 s LCD scroll
 	zc_energy_cycles++;
 
@@ -394,7 +412,7 @@ ISR(INT0_vect)
 		// (Writing TCNT0 = 0 here lost the ISR's own run time every
 		// cycle, which read about 1 % high at 500 Hz.)
 		uint8_t now =
-			TCNT0;
+			t_edge;
 
 		if (first_sample_freq)
 		{
@@ -459,8 +477,23 @@ ISR(INT0_vect)
 }
 
 
-//---- Extend Timer0 count ----
-ISR(TIMER0_OVF_vect)
+#if ZC_SOURCE == 0
+
+//---- Vzc pin change (PB2) ----
+ISR(PCINT0_vect)
 {
-	timer0_overflow_count++;
-}
+	if (PINB & (1 << VZC_PIN))
+	{
+		zc_rising_edge();
+	}
+}
+
+#else
+
+//---- Analogue comparator rising edge ----
+ISR(ANALOG_COMP_vect)
+{
+	zc_rising_edge();
+}
+
+#endif

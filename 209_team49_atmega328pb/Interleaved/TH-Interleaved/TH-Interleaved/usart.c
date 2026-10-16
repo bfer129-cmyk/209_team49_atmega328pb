@@ -183,7 +183,7 @@ void usart_report(const PowerResult *r)
 
 
 //---- Send the next queued byte ----
-ISR(USART0_UDRE_vect)
+ISR(USART_UDRE0_vect)
 {
 	if (tx_head == tx_tail)
 	{

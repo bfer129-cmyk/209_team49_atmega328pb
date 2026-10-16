@@ -1,5 +1,5 @@
 /*
- * 209_team49_atmega328pb.c
+ * 209_team49_atmega328pb.c  -  SMT board, current design
  *
  * Created: 9/09/2026 2:44:27 pm
  * Author : fbrad
@@ -11,11 +11,15 @@
 #include "usart.h"
 #include "adc.h"
 #include "display.h"
+#include "clock.h"
 
 
 //---- Run power monitor ----
 int main(void)
 {
+	// 16 MHz crystal / 8 = 2 MHz. Must come before anything timed.
+	system_clock_init();
+
 	usart_int();
 
 	display_init();
@@ -50,7 +54,7 @@ int main(void)
 			power_result_ready = 0;
 		}
 
-		// LCD scroll every 1 s, timed by mains cycles counted in INT0
+		// LCD scroll every 1 s, timed by mains cycles counted in the zero-crossing ISR
 		uint8_t scroll_due = 0;
 
 		ATOMIC_BLOCK(ATOMIC_RESTORESTATE)

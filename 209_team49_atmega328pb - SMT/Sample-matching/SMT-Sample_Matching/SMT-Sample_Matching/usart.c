@@ -3,7 +3,6 @@
 #include <util/atomic.h>
 #include <stdint.h>
 #include <stdlib.h>
-#include <math.h>
 
 #include "usart.h"
 #include "adc.h"
@@ -14,10 +13,6 @@ static int32_t A_I;
 
 static int32_t V_OFFSET;
 
-#if VSENSE_R4_TO_GND
-// c / 10 in Q10: v_cV += i_mA x c[ohm] / 10  (mA x ohm = mV, /10 = cV)
-#define V_CORR_K ((int32_t)(VSENSE_CORR_OHMS * 102.4f + 0.5f))
-#endif
 static int32_t I_OFFSET;
 
 static int64_t v_sq_sum = 0;
@@ -466,17 +461,19 @@ void process_adc_samples(void)
 		>> A_SHIFT
 		);
 
-#if VSENSE_R4_TO_GND
-		// Original wiring: the amp subtracts the full shunt voltage, so
-		// v_cV here is Vin - 21.6 x V_shunt. Add back the over-subtracted
-		// part: V_load = V_m + c x i. i_samples[i] is at the same point of
-		// the (next) cycle, the same pairing the power sum already uses.
-		v_cV +=
-		(int16_t)(
-		((int32_t)i_mA * V_CORR_K) >>
-		10
-		);
+		// Both amps on the SMT board are inverting: flip back so that
+		// V and I have their real signs (needed for peaks and phase;
+		// power is unaffected because both flip).
+#if V_INVERTED
+		v_cV =
+		-v_cV;
 #endif
+
+#if I_INVERTED
+		i_mA =
+		-i_mA;
+#endif
+
 
 		uint16_t av =
 		(v_cV >= 0)
@@ -665,16 +662,6 @@ void average_and_store(void)
 	phase_sum_millideg /
 	(int32_t)cycle_count;
 
-#if VSENSE_R4_TO_GND
-	// The raw V samples cross zero at V_m, not V_load, so the zero-crossing
-	// phase is off. Use PF instead (magnitude only).
-	theta_millideg =
-	(int32_t)(
-	acosf(pf_milli / 1000.0f) *
-	57295.78f +
-	0.5f
-	);
-#endif
 
 	if (freq_ready)
 	{
@@ -735,7 +722,7 @@ void average_and_store(void)
 		timer0_start();
 	}
 
-	// Real mains cycles since the last update (counted in INT0).
+	// Real mains cycles since the last update (counted in the ZC ISR).
 	// Blocks don't always take 3 cycles: processing and UART can
 	// make the main loop skip zero crossings.
 	uint16_t elapsed_cycles;

@@ -1,0 +1,199 @@
+/*
+ * config.h  -  SMT board, current design (V then I captured per cycle)
+ *
+ * Spec: 14 Vrms +-10 %, 500 Hz +-2 %, 2 MHz clock, ADC <= 10 kHz,
+ *       UART 9600 8N1, LCD Vrms / I peak (mA) / P (W), scroll 1 s.
+ *
+ * SMT board facts this file is based on:
+ *  - 16 MHz crystal (Y1), divided by 8 in software -> 2 MHz
+ *  - AREF pin tied to 5 V -> ADC uses the external AREF setting
+ *  - Divider R1/R6 is referenced to Vis (top of shunt): measures V_load
+ *  - Both signal amps are INVERTING around 2.5VB
+ *  - Zero crossing: Vzc (U3B, with hysteresis) on PB2, or the internal
+ *    analogue comparator (Vvm on AIN0/PD6, 2.5VB on AIN1/PD7)
+ */
+
+#ifndef CONFIG_H_
+#define CONFIG_H_
+
+#include <avr/io.h>
+
+
+//---- Clock ----
+
+// Crystal frequency, and the system clock the spec asks for
+#define F_OSC 16000000UL
+#define F_CPU 2000000UL
+
+// CLKPR divider = F_OSC / F_CPU (main.c sets it at start-up)
+#if (F_OSC / F_CPU) == 1
+#define SYSCLK_DIV_BITS 0
+#elif (F_OSC / F_CPU) == 2
+#define SYSCLK_DIV_BITS (1 << CLKPS0)
+#elif (F_OSC / F_CPU) == 4
+#define SYSCLK_DIV_BITS (1 << CLKPS1)
+#elif (F_OSC / F_CPU) == 8
+#define SYSCLK_DIV_BITS ((1 << CLKPS1) | (1 << CLKPS0))
+#elif (F_OSC / F_CPU) == 16
+#define SYSCLK_DIV_BITS (1 << CLKPS2)
+#else
+#error "F_OSC / F_CPU must be 1, 2, 4, 8 or 16"
+#endif
+
+
+//---- Sampling: 16 samples x 125 us = 2.000 ms = one 500 Hz cycle ----
+
+#define SAMPLES_PER_CHANNEL 16
+
+// Timer1 prescaler 1 -> 0.5 us per tick
+#define TIMER1_CLOCK_BITS (1 << CS10)
+
+// (249 + 1) x 0.5 us = 125 us per sample -> 8 kHz ADC rate (spec <= 10 kHz).
+// Start-up value; then adjusted so 16 samples span one measured cycle.
+#define OCR1A_VALUE 249
+
+// Limits for that adjustment (Timer1 ticks per sample):
+// 230 = 115 us (conversion is 104 us; 8.7 kHz), 280 = 140 us (~446 Hz)
+#define SAMPLE_TICKS_MIN 230UL
+#define SAMPLE_TICKS_MAX 280UL
+
+// 2 MHz / 16 = 125 kHz ADC clock -> 104 us per conversion
+#define ADC_PRESCALER_BITS (1 << ADPS2)
+
+#define BIAS_SAMPLES 32
+
+
+//---- ADC channels and reference ----
+
+// AREF is wired to 5 V on this board, so REFS1:0 must be 00 (external AREF).
+// Never select AVCC or the internal 1.1 V: they would be shorted to AREF.
+#define ADC_REF_BITS 0
+
+#define ADC_CH_V 0      // PC0 / ADC0 = Vvm
+#define ADC_CH_I 1      // PC1 / ADC1 = Vim1
+#define ADC_CH_BIAS 6   // PE2 / ADC6 = 2.5VB
+
+
+//---- Zero crossing ----
+
+// 0 = Vzc from U3B (comparator with ~50 mV hysteresis) on PB2, pin change
+// 1 = internal analogue comparator, AIN0 (Vvm) vs AIN1 (2.5VB), no hysteresis
+#define ZC_SOURCE 0
+
+#define VZC_PIN PB2
+
+// After an accepted rising edge, further edges are ignored for this long.
+// 47 Timer0 counts x 32 us = 1.5 ms = 3/4 of a 500 Hz cycle. That blocks
+// both chatter right after the crossing and false rising edges caused by
+// noise at the falling crossing (1 ms later). Needed for ZC_SOURCE 1.
+#define ZC_LOCKOUT_COUNTS 47
+
+
+//---- Frequency and timing ----
+
+#define timer0_prescaler 64
+
+// 31.25 kHz -> about 62.5 counts per 500 Hz cycle
+#define timer0_freq (F_CPU / timer0_prescaler)
+
+#define CYCLES_TO_AVERAGE 100
+
+// LCD scroll: 500 mains cycles = 1 s (0.98-1.02 s across the +-2 % range)
+#define MAINS_CYCLES_PER_SCROLL 500
+
+// I peak source:
+// 0 = largest sample (measured; up to ~3.5 % FS off in simulation)
+// 1 = sqrt(2) x Irms (0.3 %; exact for the sinusoidal R/L test loads)
+#define IPEAK_FROM_RMS 0
+
+
+//---- ADC scaling ----
+
+// AREF = the 5 V rail. Measure it and put the real value here.
+#define ADC_REF 5.0f
+
+// Datasheet: ADC = Vin x 1024 / Vref
+#define ADC_MAX 1024.0f
+
+
+//---- UART: 9600 8N1 ----
+
+#define BAUD_RATE 9600
+
+// 2 MHz / (16 x 13) = 9615 baud (+0.16 %)
+#define BAUD_PRESCALE 12
+
+#define TX_BUFFER_SIZE 128
+
+
+//---- Voltage channel (U2B) ----
+// Divider R1 / R6 from Vac to Vis gives Vvs - Vis = V_load x R6 / (R1 + R6).
+// U2B: - input through R15 (5.6k) + divider Thevenin R1||R6 (2.58k) = 8.18k,
+//      + input through R21 (8.2k), feedback R12 = R25 = 12k.
+// V_out = 2.5VB - (12k / 8.18k) x (Vvs - Vis)  -> inverted
+
+#define Ra 56000.0f   // R1
+#define Rb 2700.0f    // R6
+
+#define RV_IN 8176.0f  // R15 + R1||R6
+#define RV_FB 12000.0f // R12
+
+#define V_INVERTED 1
+
+
+//---- Current channel (U3A) ----
+// V_out = 2.5VB - (R10 / R13) x V_shunt  -> inverted
+
+#define RI_IN 3300.0f  // R13 = R19
+#define RI_FB 12000.0f // R10 = R23
+
+// R8 || R9 = 1 ohm || 1 ohm. Calibrate against a multimeter.
+#define Rs 0.5f
+
+#define I_INVERTED 1
+
+
+//---- Fixed-point scaling ----
+
+#define A_SHIFT 17
+#define A_SCALE (1UL << A_SHIFT)
+
+
+//---- Display (74HC595 + 4 digit lines) ----
+
+// Digit select lines DS1-DS4 on PC2-PC5
+#define DIGIT_PORT PORTC
+#define DIGIT_DDR DDRC
+#define DS1_PIN PC2
+#define DS2_PIN PC3
+#define DS3_PIN PC4
+#define DS4_PIN PC5
+
+// 1 = a digit is on when its line is low (as on the THT board)
+#define DIGIT_ACTIVE_LOW 1
+
+// Shift register: data PE0, clock PD2, latch PD4, output enable PD3
+#define SH_DS_PORT PORTE
+#define SH_DS_DDR DDRE
+#define SH_DS_PIN PE0
+
+#define SH_CP_PORT PORTD
+#define SH_CP_DDR DDRD
+#define SH_CP_PIN PD2
+
+#define SH_ST_PORT PORTD
+#define SH_ST_DDR DDRD
+#define SH_ST_PIN PD4
+
+// 74HC595 OE is active low: driven low = outputs on
+#define SH_OE_PORT PORTD
+#define SH_OE_DDR DDRD
+#define SH_OE_PIN PD3
+
+
+//---- Debug ----
+
+// Raw sample dump: ~180 bytes per block, stalls the main loop. Keep 0.
+#define OUTPUT_SAMPLES 0
+
+#endif
