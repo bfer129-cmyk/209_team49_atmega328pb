@@ -31,6 +31,8 @@ extern volatile uint16_t zc_scroll_cycles;
 
 extern volatile uint16_t ocr1a_next;
 
+extern volatile uint16_t pairs_dropped;
+
 void adc_init(void);
 
 void timer1_init(void);

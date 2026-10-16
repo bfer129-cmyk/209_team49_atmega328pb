@@ -16,7 +16,7 @@ static int32_t V_OFFSET;
 
 #if VSENSE_R4_TO_GND
 // c / 10 in Q10: v_cV += i_mA x c[ohm] / 10  (mA x ohm = mV, /10 = cV)
-#define V_CORR_K ((int32_t)(VSENSE_CORR_OHMS * 102.4f + 0.5f))
+#define V_CORR_K ((int32_t)(VSENSE_CORR_OHMS * CAL_C * 102.4f + 0.5f))
 #endif
 static int32_t I_OFFSET;
 
@@ -62,10 +62,12 @@ void compute_constants(void)
 	RV_IN /
 	RV_FB;
 
+	// CAL_V scales both the gain and the DC offset, so the DC still cancels
 	float factor_V =
 	(ADC_REF / ADC_MAX) *
 	voltage_divider_inverse *
 	voltage_opamp_inverse *
+	CAL_V *
 	100.0f;
 
 	A_V =
@@ -79,6 +81,7 @@ void compute_constants(void)
 	V_DC_BIAS *
 	voltage_divider_inverse *
 	voltage_opamp_inverse *
+	CAL_V *
 	100.0f;
 
 	V_OFFSET =
@@ -96,6 +99,7 @@ void compute_constants(void)
 	(ADC_REF / ADC_MAX) *
 	current_opamp_inverse *
 	(1.0f / Rs) *
+	CAL_I *
 	1000.0f;
 
 	A_I =
@@ -109,6 +113,7 @@ void compute_constants(void)
 	V_DC_BIAS *
 	current_opamp_inverse *
 	(1.0f / Rs) *
+	CAL_I *
 	1000.0f;
 
 	I_OFFSET =
@@ -587,6 +592,12 @@ void average_and_store(void)
 
 	uint32_t p_raw;
 
+	// P should never be negative on a passive load. With R4 on GND a
+	// negative P means the shunt correction is too small (raise CAL_C);
+	// otherwise the current sense is wired the other way round.
+	power_data.p_negative =
+	(p_mean < 0);
+
 	if (p_mean < 0)
 	{
 		p_raw =
@@ -777,8 +788,16 @@ void average_and_store(void)
 	power_data.voltage_rms_cV =
 	v_rms_cV;
 
+	#if VPEAK_FROM_RMS
+	power_data.voltage_peak_cV =
+	(uint16_t)(
+	((uint32_t)v_rms_cV * 1414UL + 500UL) /
+	1000UL
+	);
+	#else
 	power_data.voltage_peak_cV =
 	v_peak_max;
+	#endif
 
 	power_data.current_rms_mA =
 	i_rms_mA;
@@ -849,6 +868,38 @@ void main_processing(void)
 }
 
 
+//---- Transmit a plain count as label: n ----
+static void usart_transmit_count(
+uint16_t value,
+char *label
+)
+{
+	char buffer[8];
+
+	usart_transmit_array(
+	label
+	);
+
+	usart_transmit_array(
+	": "
+	);
+
+	utoa(
+	value,
+	buffer,
+	10
+	);
+
+	usart_transmit_array(
+	buffer
+	);
+
+	usart_transmit_array(
+	"\r\n"
+	);
+}
+
+
 //---- Transmit complete power report ----
 void send_power_data_simple(void)
 {
@@ -909,6 +960,36 @@ void send_power_data_simple(void)
 	power_data.energy_mWh,
 	"En"
 	);
+
+	// V/I pairs thrown away since the last report because a sample was
+	// missed. Should be 0; if not, check the build is optimised (-Os/-O1).
+	uint16_t dropped;
+
+	ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+	{
+		dropped =
+		pairs_dropped;
+
+		pairs_dropped = 0;
+	}
+
+	usart_transmit_count(
+	dropped,
+	"dp"
+	);
+
+	if (power_data.p_negative)
+	{
+#if VSENSE_R4_TO_GND
+		usart_transmit_array(
+		"P < 0 (shown as positive): shunt correction too small, raise CAL_C\r\n"
+		);
+#else
+		usart_transmit_array(
+		"P < 0 (shown as positive): current sense polarity reversed\r\n"
+		);
+#endif
+	}
 
 	usart_transmit_array(
 	"\r\n"

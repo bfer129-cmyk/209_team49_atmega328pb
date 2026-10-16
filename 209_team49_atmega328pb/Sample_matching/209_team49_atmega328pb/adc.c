@@ -33,6 +33,15 @@ volatile uint16_t zc_scroll_cycles = 0;
 // so the 16 samples always span one cycle. Applied in timer1_start.
 volatile uint16_t ocr1a_next = OCR1A_VALUE;
 
+// Capture check: each capture is timed with Timer0 (32 us per count). If a
+// trigger was missed, the 16 samples take one sample period longer, and the
+// V/I pair is thrown away instead of being used out of line.
+volatile uint16_t pairs_dropped = 0;
+
+static volatile uint8_t capture_t0 = 0;
+static volatile uint8_t capture_limit = 0;
+static volatile uint8_t pair_bad = 0;
+
 static volatile uint8_t last_tcnt0 = 0;
 
 static volatile uint8_t sample_index = 0;
@@ -71,55 +80,89 @@ void timer1_init(void)
 
 	TCNT1 = 0;
 
-	TIMSK1 &=
-		~(1 << OCIE1A);
+	TIMSK1 = 0;
 }
 
 
 //---- Start Timer1 sampling ----
 void timer1_start(void)
 {
-	// Display and UART keep running: the display ISR is now
-	// preemptible (ISR_NOBLOCK), so pausing only caused flicker.
+	// Conversions are started by HARDWARE on every Timer1 Compare Match B
+	// (ADC auto-trigger). Starting them in software from a timer interrupt
+	// was too slow at 2 MHz: the interrupt delay plus the 104 us conversion
+	// ran past the next sample, and "ADCSRA |= ADSC" also cleared a pending
+	// "conversion done" flag, so results were lost and V and I drifted apart.
 
-	TCNT1 = 0;
-
-	// Timer1 is stopped here, so OCR1A is safe to change
+	// Timer1 is stopped here, so OCR1A/OCR1B are safe to change.
+	// CTC: counts 0..OCR1A; Compare B at the top (OCR1B = OCR1A) once a period.
 	OCR1A =
 	ocr1a_next;
 
-	TIFR1 =
-	(1 << OCF1A);
+	OCR1B =
+	ocr1a_next;
 
-	TIMSK1 |=
-	(1 << OCIE1A);
+	// First compare 2 ticks (1 us) after the timer starts. (A compare on
+	// the tick right after writing TCNT1 is blocked, hence 2 and not 1.)
+	TCNT1 =
+	ocr1a_next - 2;
+
+	TIFR1 =
+	(1 << OCF1A) |
+	(1 << OCF1B);
+
+	// The empty COMPB interrupt clears OCF1B, which re-arms the trigger
+	TIMSK1 =
+	(1 << OCIE1B);
+
+	// Auto-trigger source: Timer1 Compare Match B
+	ADCSRB =
+	(1 << ADTS2) |
+	(1 << ADTS0);
+
+	// Plain write (not |=): leaves ADIF alone and doesn't start anything
+	ADCSRA =
+	(1 << ADEN) |
+	(1 << ADIE) |
+	(1 << ADATE) |
+	ADC_PRESCALER_BITS;
+
+	// Expected capture length: 15 periods + conversion + interrupt delay
+	// (~140 us), in Timer0 counts of 32 us (= 64 Timer1 ticks), plus 2 counts
+	// of margin. One missed trigger adds a whole period (~3.9 counts).
+	capture_limit =
+	(uint8_t)(
+	(15UL * (ocr1a_next + 1UL) + 280UL) / 64UL +
+	2UL
+	);
+
+	capture_t0 =
+	TCNT0;
 
 	TCCR1B =
 	(1 << WGM12) |
 	TIMER1_CLOCK_BITS;
-
-	ADCSRA |=
-	(1 << ADSC);
 }
 
 
 //---- Stop Timer1 sampling ----
 void timer1_stop(void)
 {
-	TCCR1B &= ~(
-		(1 << CS12) |
-		(1 << CS11) |
-		(1 << CS10)
-	);
+	TCCR1B =
+	(1 << WGM12);
 
-	TCCR1B |=
-		(1 << WGM12);
-
-	TIMSK1 &=
-		~(1 << OCIE1A);
+	TIMSK1 = 0;
 
 	TIFR1 =
-		(1 << OCF1A);
+	(1 << OCF1A) |
+	(1 << OCF1B);
+
+	// Back to single conversions (bias / discard conversions use ADSC)
+	ADCSRA =
+	(1 << ADEN) |
+	(1 << ADIE) |
+	ADC_PRESCALER_BITS;
+
+	ADCSRB = 0;
 }
 
 
@@ -142,13 +185,8 @@ void timer0_init(void)
 //---- Start Timer0 ----
 void timer0_start(void)
 {
-	TCNT0 = 0;
-
-	timer0_overflow_count = 0;
-
-	TIFR0 =
-		(1 << TOV0);
-
+	// Timer0 free-runs and is never reset: the frequency measurement and
+	// the capture-length check both use 8-bit differences of TCNT0.
 	TCCR0B =
 		(1 << CS01) |
 		(1 << CS00);
@@ -204,8 +242,9 @@ void adc_init(void)
 	//PORTB &=
 	//~(1 << DEBUG_PIN);
 	
+	// External AREF (wired to the board's 5 V), first channel ADC2 = Offset
 	ADMUX =
-		(1 << REFS0) |
+		ADC_REF_BITS |
 		(1 << MUX1);
 
 	ADCSRA =
@@ -326,6 +365,12 @@ else if (measurement_state == STATE_CURRENT)
 
 			capturing = 0;
 
+			// Took longer than 16 periods: a trigger was missed
+			if ((uint8_t)(TCNT0 - capture_t0) > capture_limit)
+			{
+				pair_bad = 1;
+			}
+
 
 			if (measurement_state == STATE_VOLTAGE)
 			{
@@ -347,7 +392,16 @@ else if (measurement_state == STATE_CURRENT)
 				measurement_state =
 				STATE_REST;
 
-				samples_ready = 1;
+				if (pair_bad)
+				{
+					pairs_dropped++;
+				}
+				else
+				{
+					samples_ready = 1;
+				}
+
+				pair_bad = 0;
 
 				ADMUX &= ~(
 				(1 << MUX3) |
@@ -365,18 +419,9 @@ else if (measurement_state == STATE_CURRENT)
 }
 
 
-//---- Start timed ADC conversion ----
-ISR(TIMER1_COMPA_vect)
-{
-	if (
-		capturing &&
-		!(ADCSRA & (1 << ADSC))
-	)
-	{
-		ADCSRA |=
-			(1 << ADSC);
-	}
-}
+//---- Re-arm the ADC auto-trigger ----
+// Entering this interrupt clears OCF1B in hardware; nothing else to do.
+EMPTY_INTERRUPT(TIMER1_COMPB_vect)
 
 
 //---- Process voltage zero crossing ----

@@ -7,6 +7,7 @@
 
 #include <avr/io.h>
 #include <util/atomic.h>
+#include <stdlib.h>
 
 #include "usart.h"
 #include "adc.h"
@@ -39,6 +40,8 @@ int main(void)
 		2
 	);
 
+	uint8_t seconds_without_report = 0;
+
 	while (1)
 	{
 		main_processing();
@@ -48,6 +51,8 @@ int main(void)
 			send_power_data_simple();
 
 			power_result_ready = 0;
+
+			seconds_without_report = 0;
 		}
 
 		// LCD scroll every 1 s, timed by mains cycles counted in INT0
@@ -66,6 +71,33 @@ int main(void)
 		if (scroll_due)
 		{
 			display_next_value();
+
+			// No report for 3 s: almost every V/I pair is being dropped
+			// because samples were missed. Say so instead of staying silent.
+			seconds_without_report++;
+
+			if (seconds_without_report >= 3)
+			{
+				seconds_without_report = 0;
+
+				uint16_t dropped;
+
+				ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+				{
+					dropped = pairs_dropped;
+				}
+
+				char buffer[8];
+
+				utoa(dropped, buffer, 10);
+
+				usart_transmit_array("No report yet: ");
+				usart_transmit_array(buffer);
+				usart_transmit_array(
+					" V/I pairs dropped (samples missed)."
+					" Check the build is optimised (-Os).\r\n"
+				);
+			}
 		}
 	}
 

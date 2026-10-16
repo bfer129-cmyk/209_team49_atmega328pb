@@ -172,7 +172,11 @@ void usart_report(const PowerResult *r)
 
 	if (r->i_reversed)
 	{
+#if VSENSE_R4_TO_ISENSP
 		usart_put_str("  (I polarity reversed)");
+#else
+		usart_put_str("  (P < 0: shunt correction too small, raise CAL_C)");
+#endif
 	}
 
 	usart_put_str("\r\n");
@@ -183,7 +187,7 @@ void usart_report(const PowerResult *r)
 
 
 //---- Send the next queued byte ----
-ISR(USART_UDRE0_vect)
+ISR(USART_UDRE_vect)
 {
 	if (tx_head == tx_tail)
 	{

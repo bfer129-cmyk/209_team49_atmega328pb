@@ -65,15 +65,15 @@ void sampler_init(void)
 	// Digital input buffers off on the analogue pins (less noise)
 	DIDR0 = (1 << ADC0D) | (1 << ADC1D) | (1 << ADC2D);
 
-	// ADC: AVCC reference, first conversion on V
-	ADMUX = (1 << REFS0) | CH_V;
+	// ADC: external AREF (wired to the board's 5 V), first conversion on V
+	ADMUX = ADC_REF_BITS | CH_V;
 	ch_running = CH_V;
 
 	// Auto-trigger source: Timer1 Compare Match B
 	ADCSRB = (1 << ADTS2) | (1 << ADTS0);
 
 	// Enable, auto-trigger, interrupt, clock 2 MHz / 16 = 125 kHz
-	// (104 us conversion, inside the 180 us period)
+	// (104 us conversion, inside the 260 us period)
 	ADCSRA = (1 << ADEN) | (1 << ADATE) | (1 << ADIE) | (1 << ADPS2);
 
 	// Timer1: normal mode (free-running), prescaler 1 -> 0.5 us ticks,
@@ -120,21 +120,10 @@ ISR(ADC_vect)
 	PORTB |= (1 << DEBUG_PIN);
 #endif
 
-	int16_t x = (int16_t)ADC - ADC_MID;
-
-	uint8_t ch_done = ch_running;
-	uint8_t ch_next = ch_done ^ 1;
-
-	// Datasheet "Changing Channel": with auto-triggering, ADMUX is safe to
-	// change after a conversion and before the trigger flag is cleared.
-	// The next conversion can't start until OCF1B is cleared, so it always
-	// gets the new channel.
-	ADMUX = (1 << REFS0) | ch_next;
-
-	// Schedule the next trigger one period after the last one. If that
-	// slot is already past (or too close to arm safely), skip whole
-	// periods: timing stays on the grid, and we know exactly how many
-	// slots were lost. Differences wrap correctly in 16 bits.
+	// Time-critical part first: schedule the next trigger one period after
+	// the last one. If that slot is already past (or too close to arm
+	// safely), skip whole periods: timing stays on the grid, and we know
+	// exactly how many slots were lost. Differences wrap correctly in 16 bits.
 	uint16_t now = TCNT1;
 	uint16_t next = trig_time + SAMPLE_TICKS;
 	uint8_t missed = 0;
@@ -145,11 +134,23 @@ ISR(ADC_vect)
 		missed++;
 	}
 
+	uint8_t ch_done = ch_running;
+	uint8_t ch_next = ch_done ^ 1;
+
+	// Datasheet "Changing Channel": with auto-triggering, ADMUX is safe to
+	// change after a conversion and before the trigger flag is cleared.
+	// The next conversion can't start until OCF1B is cleared, so it always
+	// gets the new channel.
+	ADMUX = ADC_REF_BITS | ch_next;
+
 	OCR1B = next;
 	TIFR1 = (1 << OCF1B);
 
 	trig_time = next;
 	ch_running = ch_next;
+
+	// Result of the conversion that just finished
+	int16_t x = (int16_t)ADC - ADC_MID;
 
 	// After a skipped slot the next sample is more than one period away,
 	// so it must not be paired with this one.
@@ -233,7 +234,19 @@ ISR(ADC_vect)
 
 
 //---- Rising zero crossing of V ----
+static uint16_t last_zc_tcnt1 = 0;
+
 ISR(INT0_vect)
 {
+	// Ignore extra edges from noise near the crossing
+	uint16_t now = TCNT1;
+
+	if ((uint16_t)(now - last_zc_tcnt1) < ZC_LOCKOUT_TICKS)
+	{
+		return;
+	}
+
+	last_zc_tcnt1 = now;
+
 	zc_edges++;
 }

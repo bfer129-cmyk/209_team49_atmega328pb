@@ -24,7 +24,7 @@ typedef struct
 	uint32_t energy_uWh;
 
 	uint16_t missed;    // skipped sample slots in the last window
-	uint8_t i_reversed; // 1 if the current sense polarity looks reversed
+	uint8_t i_reversed; // 1 if P came out negative (see power.c)
 
 } PowerResult;
 

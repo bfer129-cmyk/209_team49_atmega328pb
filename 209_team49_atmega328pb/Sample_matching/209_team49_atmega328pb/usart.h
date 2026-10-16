@@ -33,6 +33,8 @@ typedef struct PowerData
 
 	uint32_t energy_mWh;
 
+	uint8_t p_negative;   // 1 if the averaged P came out negative
+
 } PowerData;
 
 extern PowerData power_data;

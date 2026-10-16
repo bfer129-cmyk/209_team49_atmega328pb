@@ -61,17 +61,27 @@
 // 1 = sqrt(2) x Irms. Exact for the sinusoidal (R/L) test loads; 0.2 %.
 #define IPEAK_FROM_RMS 0
 
+// 1 = V peak = 1.414 x Vrms (clean sine source); 0 = largest sample
+#define VPEAK_FROM_RMS 1
+
 // LCD scroll: 500 mains cycles = 1 s (0.98-1.02 s across the +-2 % range)
 #define MAINS_CYCLES_PER_SCROLL 500
 
 
 //---- ADC scaling ----
 
-// Measure the real 5 V rail with a multimeter and put the value here
+// ADC reference. On the THT board AREF (Xplained pin 34) is wired to your
+// board's 5 V rail, so use the external AREF setting (REFS1:0 = 00).
+// Selecting AVCC would connect the Xplained's own (USB) 5 V to your board's
+// 5 V inside the chip. Never select the internal 1.1 V either.
+#define ADC_REF_BITS (1 << REFS0)
+
+// The reference is your board's 5 V rail (78L05 output, at AREF).
+// Measure it with a multimeter (not the USB 5 V) and put the value here.
 #define ADC_REF 5.0f
 
 // Datasheet: ADC = Vin x 1024 / Vref
-#define ADC_MAX 1024.0f
+#define ADC_MAX 1023.0f
 
 
 //---- UART: 9600 8N1 ----
@@ -103,10 +113,10 @@
 //     0.0462 x Vin - V_shunt. The firmware adds back c x i to get V_load.
 //     Needs R8 = 8.2k (check: TP_Vvf reads ~2.1 V DC).
 // 0 = R4 moved to Isensp (hardware fix).
-#define VSENSE_R4_TO_GND 0
+#define VSENSE_R4_TO_GND 1
 
-// c = (1/a - 1) x Rs, a = 0.0462 (Vin to amp output). Calibrate: with the
-// full load on, adjust until V matches a multimeter across the load.
+// c = (1/a - 1) x Rs, a = 0.0462 (Vin to amp output), for R8 = 8.2k.
+// Fine-tune it with CAL_C below, not here.
 #define VSENSE_CORR_OHMS 10.32f
 
 
@@ -115,9 +125,21 @@
 #define RI_IN 3345.0f // R13 = R17 (measured)
 #define RI_FB 8226.0f // R12 = R18 (measured)
 
-// R5 || R6. To calibrate against a multimeter, nudge Ra (voltage)
-// and Rs (current) until the readings agree.
-#define Rs 0.5f
+// R5 || R6
+#define Rs 0.553f
+
+
+//---- Calibration (see TUNING.md) ----
+// CAL_V, CAL_I: multimeter reading / displayed reading.
+//   Set CAL_V with the load DISCONNECTED (no current, so the shunt
+//   correction is exactly zero), then CAL_I at an in-spec load.
+// CAL_C: scales the shunt correction c (only used with VSENSE_R4_TO_GND 1).
+//   Set it last, at the heaviest in-spec load, until V matches a multimeter
+//   across the load.
+#define CAL_V 0.957f
+#define CAL_I 0.974f    // 113 / 116, light load
+#define CAL_C 1.083f    // 1.055 / 0.974, keeps the voltage calibration
+
 
 
 //---- Fixed-point scaling ----

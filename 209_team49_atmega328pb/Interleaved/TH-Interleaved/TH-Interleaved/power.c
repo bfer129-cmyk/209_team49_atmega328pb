@@ -3,6 +3,10 @@
  *
  * Runs once a second in the main loop, so float maths is fine here.
  *
+ * Voltage: V_load = V_m + c x i (see config.h). With R4 moved to Isensp,
+ * c is ~0; with R4 still on GND it adds back the over-subtracted shunt
+ * voltage. Applied to the sums, so it costs nothing per sample.
+ *
  * Why the cross products work:
  * V and I are sampled alternately, one period T apart, so no V sample
  * lines up in time with an I sample. With wT = 2 pi f T:
@@ -76,21 +80,47 @@ void power_update(const Accum *w)
 	float p_counts = (sa + sb) / (2.0f * cosf(wt));
 	float q_counts = (sa - sb) / (2.0f * sinf(wt));
 
-	// Scale to real units
-	float v_rms = VOLTS_PER_COUNT * sqrtf(var_v);
+	// Scale to real units. V_m is the voltage channel before the shunt
+	// correction; V_load = V_m + c x i (c from config.h, ~0 if R4 is on Isensp).
+	float vm2 = VOLTS_PER_COUNT * VOLTS_PER_COUNT * var_v;
 	float i_rms = AMPS_PER_COUNT * sqrtf(var_i);
+	float i2 = i_rms * i_rms;
 
-	float p = VOLTS_PER_COUNT * AMPS_PER_COUNT * p_counts;
+	float p_m = VOLTS_PER_COUNT * AMPS_PER_COUNT * p_counts;
 	float q = VOLTS_PER_COUNT * AMPS_PER_COUNT * q_counts;
 
-	// Negative P on a passive load means the current sense is reversed
+	// The correction is linear, so it can be applied to the sums:
+	//   mean(V_load^2) = mean(V_m^2) + 2c mean(V_m i) + c^2 mean(i^2)
+	//   P = mean(V_load i) = P_m + c Irms^2
+	//   Q is unchanged (c x i is in phase with i)
+	const float c = V_CORR_OHMS;
+
+	float v2 = vm2 + 2.0f * c * p_m + c * c * i2;
+
+	if (v2 < 0.0f)
+	{
+		v2 = 0.0f;
+	}
+
+	float v_rms = sqrtf(v2);
+	float p = p_m + c * i2;
+
+	// Negative P on a passive load:
+	// - R4 on Isensp: the current sense is wired the other way round, so
+	//   flip P and Q.
+	// - R4 on GND: P = P_m + c Irms^2, and a negative result almost always
+	//   means c is too small for this board (CAL_C), not reversed wiring.
+	//   Flipping would hide that, so P is reported as it is and flagged.
 	uint8_t reversed = 0;
 
 	if (p < 0.0f)
 	{
+		reversed = 1;
+
+#if VSENSE_R4_TO_ISENSP
 		p = -p;
 		q = -q;
-		reversed = 1;
+#endif
 	}
 
 	float s = v_rms * i_rms;

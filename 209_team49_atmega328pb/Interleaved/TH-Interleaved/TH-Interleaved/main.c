@@ -1,5 +1,5 @@
 /*
- * main.c  -  power monitor, interleaved-sampling version
+ * main.c  -  power monitor, interleaved-sampling version (THT board)
  *
  * Every 1 s window: compute, report on UART, scroll the LCD.
  * Link with libm (Atmel Studio: Toolchain > AVR/GNU Linker > Libraries,
