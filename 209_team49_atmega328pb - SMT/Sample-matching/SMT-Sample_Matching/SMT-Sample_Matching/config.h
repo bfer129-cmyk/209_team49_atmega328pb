@@ -148,7 +148,7 @@
 #define RI_FB 12000.0f // R10 = R23
 
 // R8 || R9 = 1 ohm || 1 ohm. Calibrate against a multimeter.
-#define Rs 0.5f
+#define Rs 0.4837f
 
 #define I_INVERTED 1
 
