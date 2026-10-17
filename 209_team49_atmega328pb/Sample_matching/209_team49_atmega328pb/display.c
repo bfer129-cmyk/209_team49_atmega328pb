@@ -12,6 +12,18 @@
 #include "config.h"
 #include "usart.h"
 
+// Display dimming: each digit is lit for 1 slot, then the display stays
+// dark for (DISPLAY_DIM_DIV - 1) slots. Display current is roughly
+// 1 / DISPLAY_DIM_DIV of full brightness.
+//   1 = full brightness (old behaviour)
+//   2 = ~50 %   3 = ~33 %   4 = ~25 %
+// Timer2 runs at 2 MHz / 8 / 78 = ~3205 slots per second, so each digit
+// refreshes at 3205 / (4 x DIV): ~267 Hz at DIV 3, ~200 Hz at DIV 4.
+// Keep it at 4 or below, or the display starts to flicker.
+#ifndef DISPLAY_DIM_DIV
+#define DISPLAY_DIM_DIV 3
+#endif
+
 static volatile uint8_t digit_index = 0;
 
 static volatile uint8_t display_patterns[4] =
@@ -171,6 +183,30 @@ void display_set_number(
 	uint8_t p3 =
 		seg_pattern[d3];
 
+	// Blank leading zeros left of the units digit (fewer lit segments,
+	// less current). The units digit always stays lit, so 0.50 shows
+	// as "0.50", and 250 mA shows as " 250".
+	uint8_t units =
+		3 - decimals;
+
+	if (d0 == 0 && units > 0)
+	{
+		p0 =
+			0x00;
+
+		if (d1 == 0 && units > 1)
+		{
+			p1 =
+				0x00;
+
+			if (d2 == 0 && units > 2)
+			{
+				p2 =
+					0x00;
+			}
+		}
+	}
+
 	if (decimals == 1)
 	{
 		p2 |=
@@ -220,8 +256,10 @@ void display_timer2_init(void)
 	TCCR2A =
 		(1 << WGM21);
 
+	// clk/8 (was clk/64): 2 MHz / 8 / (77 + 1) = ~3205 slots per second.
+	// The faster rate leaves room for the dark slots without flicker.
 	TCCR2B =
-		(1 << CS22);
+		(1 << CS21);
 
 	OCR2A =
 		77;
@@ -243,24 +281,37 @@ void display_timer2_init(void)
 // instead of waiting for it. At 500 Hz, 1 degree is only 5.6 us.
 ISR(TIMER2_COMPA_vect, ISR_NOBLOCK)
 {
+	static uint8_t slot = 0;
+
+	// All digits off first (dark slot, and no ghosting on a digit change)
 	PORTD |=
 		digit_masks[0] |
 		digit_masks[1] |
 		digit_masks[2] |
 		digit_masks[3];
 
-	shift_byte(
-		display_patterns[digit_index]
-	);
-
-	PORTD &=
-		~digit_masks[digit_index];
-
-	digit_index++;
-
-	if (digit_index >= 4)
+	if (slot == 0)
 	{
-		digit_index = 0;
+		shift_byte(
+			display_patterns[digit_index]
+		);
+
+		PORTD &=
+			~digit_masks[digit_index];
+
+		digit_index++;
+
+		if (digit_index >= 4)
+		{
+			digit_index = 0;
+		}
+	}
+
+	slot++;
+
+	if (slot >= DISPLAY_DIM_DIV)
+	{
+		slot = 0;
 	}
 }
 
@@ -313,4 +364,4 @@ void display_next_value(void)
 	{
 		display_mode = 0;
 	}
-}
+}
