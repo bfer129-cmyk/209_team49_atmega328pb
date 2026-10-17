@@ -170,14 +170,15 @@ void display_set_number(uint16_t value, uint8_t decimals)
 //---- Initialize display timer: 2 MHz / 64 / 78 = 400 Hz ----
 void display_timer2_init(void)
 {
-	TCCR2A = (1 << WGM21);
-	TCCR2B = (1 << CS22);
-	OCR2A = 77;
+	OCR2A = 77;            // 2 MHz / 64 / 78 = 400 Hz (TOP)
+	OCR2B = 22;            // on-time = (OCR2B + 1) / 78  -> 22 ? 30 %
+	TCCR2A = (1 << COM2B1) | (1 << COM2B0)   // OC2B (OE) inverting PWM
+	| (1 << WGM21) | (1 << WGM20);    // fast PWM, mode 7
+	TCCR2B = (1 << WGM22) | (1 << CS22);     // TOP = OCR2A, clk/64
 	TCNT2 = 0;
 	TIFR2 = (1 << OCF2A);
 	TIMSK2 |= (1 << OCIE2A);
 }
-
 
 //---- Multiplex display digit ----
 // ISR_NOBLOCK: interrupts are re-enabled at once, so the zero-crossing

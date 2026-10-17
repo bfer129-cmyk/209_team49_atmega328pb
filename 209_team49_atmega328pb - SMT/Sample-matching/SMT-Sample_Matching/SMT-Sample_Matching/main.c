@@ -7,7 +7,7 @@
 
 #include <avr/io.h>
 #include <util/atomic.h>
-
+#include <avr/interrupt.h>
 #include "usart.h"
 #include "adc.h"
 #include "display.h"
@@ -17,6 +17,7 @@
 //---- Run power monitor ----
 int main(void)
 {
+	
 	// 16 MHz crystal / 8 = 2 MHz. Must come before anything timed.
 	system_clock_init();
 
@@ -25,7 +26,8 @@ int main(void)
 	display_init();
 
 	display_timer2_init();
-
+	sei();
+	
 	adc_init();
 
 	while (bias_collection)
