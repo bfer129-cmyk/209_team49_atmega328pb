@@ -27,7 +27,7 @@ int main(void)
 
 	display_timer2_init();
 	sei();
-	
+
 	adc_init();
 
 	while (bias_collection)
