@@ -85,6 +85,23 @@ void compute_constants(void)
 	0.5f
 	);
 
+<<<<<<< Updated upstream
+=======
+	float v_off =
+	V_DC_BIAS *
+	voltage_divider_inverse *
+	voltage_opamp_inverse *
+	CAL_V *
+	100.0f;
+
+	V_OFFSET =
+	(int32_t)(
+	v_off *
+	A_SCALE +
+	0.5f
+	);
+
+>>>>>>> Stashed changes
 	float current_opamp_inverse =
 	RI_IN /
 	RI_FB;
@@ -102,6 +119,23 @@ void compute_constants(void)
 	A_SCALE +
 	0.5f
 	);
+<<<<<<< Updated upstream
+=======
+
+	float i_off =
+	V_DC_BIAS *
+	current_opamp_inverse *
+	(1.0f / Rs) *
+	CAL_I *
+	1000.0f;
+
+	I_OFFSET =
+	(int32_t)(
+	i_off *
+	A_SCALE +
+	0.5f
+	);
+>>>>>>> Stashed changes
 }
 
 
@@ -994,6 +1028,7 @@ char *label
 }
 
 
+<<<<<<< Updated upstream
 //---- Transmit signed tenths as +x.x ----
 static void usart_transmit_tenths(int16_t tenths)
 {
@@ -1024,6 +1059,8 @@ static void usart_transmit_tenths(int16_t tenths)
 }
 
 
+=======
+>>>>>>> Stashed changes
 //---- Transmit complete power report ----
 void send_power_data_simple(void)
 {
@@ -1102,6 +1139,7 @@ void send_power_data_simple(void)
 	"dp"
 	);
 
+<<<<<<< Updated upstream
 	// Real DC level of each channel vs the 2.5VB reading, in ADC counts.
 	// With DC_REMOVE_AUTO 0, set V_DC_TRIM / I_DC_TRIM to these values.
 	usart_transmit_array("DC vs 2.5VB (counts): V ");
@@ -1118,6 +1156,8 @@ void send_power_data_simple(void)
 	usart_transmit_array(")\r\n");
 #endif
 
+=======
+>>>>>>> Stashed changes
 	if (power_data.p_negative)
 	{
 		usart_transmit_array(

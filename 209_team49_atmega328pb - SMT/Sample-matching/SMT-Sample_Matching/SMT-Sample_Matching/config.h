@@ -178,6 +178,7 @@
 #define CAL_V 1.000f
 #define CAL_I 1.000f
 
+<<<<<<< Updated upstream
 // Reading offsets, added AFTER the gain:  shown = CAL x measured + OFFSET.
 // OFFSET_V in volts (added to Vrms), OFFSET_I in mA (added to Irms).
 // V peak / I peak follow when VPEAK_FROM_RMS / IPEAK_FROM_RMS = 1. P is
@@ -200,6 +201,8 @@
 #define V_DC_TRIM 0.0f
 #define I_DC_TRIM 0.0f
 
+=======
+>>>>>>> Stashed changes
 
 //---- Fixed-point scaling ----
 

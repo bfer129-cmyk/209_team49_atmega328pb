@@ -59,7 +59,7 @@
 //     true peak by up to 2 %, and noise pushes it up; worst case in the
 //     simulation was 3.5 % of full scale.
 // 1 = sqrt(2) x Irms. Exact for the sinusoidal (R/L) test loads; 0.2 %.
-#define IPEAK_FROM_RMS 0
+#define IPEAK_FROM_RMS 1
 
 // 1 = V peak = 1.414 x Vrms (clean sine source); 0 = largest sample
 #define VPEAK_FROM_RMS 1
@@ -136,7 +136,7 @@
 // CAL_C: scales the shunt correction c (only used with VSENSE_R4_TO_GND 1).
 //   Set it last, at the heaviest in-spec load, until V matches a multimeter
 //   across the load.
-#define CAL_V 0.957f
+#define CAL_V 0.944f
 #define CAL_I 0.974f    // 113 / 116, light load
 #define CAL_C 1.083f    // 1.055 / 0.974, keeps the voltage calibration
 
