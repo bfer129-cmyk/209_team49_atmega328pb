@@ -5,6 +5,11 @@
  * Digit lines DS1-DS4 on PC2-PC5; shift register data PE0, clock PD2,
  * latch PD4, output enable PD3 (see config.h). Timer2 refreshes one
  * digit every 2.5 ms (100 Hz frame rate).
+ *
+ * Dimming: PD3 is also Timer2's OC2B pin. Timer2 runs in fast PWM mode
+ * with TOP = OCR2A, so the same timer that steps the digits also drives
+ * OE: OE goes high (off) at the start of each digit slot and low (on)
+ * when the count reaches OCR2B. A larger OCR2B = dimmer.
  */
 
 #include <avr/io.h>
@@ -85,7 +90,8 @@ void display_init(void)
 	SH_CP_PORT &= (uint8_t)~(1 << SH_CP_PIN);
 	SH_ST_PORT &= (uint8_t)~(1 << SH_ST_PIN);
 
-	// 74HC595 outputs on (OE is active low)
+	// 74HC595 outputs on (OE is active low) until Timer2 takes the pin
+	// over for the brightness PWM in display_timer2_init()
 	SH_OE_PORT &= (uint8_t)~(1 << SH_OE_PIN);
 
 	DIGIT_DDR |= ALL_DIGITS;
@@ -167,13 +173,50 @@ void display_set_number(uint16_t value, uint8_t decimals)
 }
 
 
+//---- Set brightness: 0-100 % ----
+// Fast PWM, non-inverting on OC2B (= OE, active low): OE is high (outputs
+// off) from the start of the slot until the count passes OCR2B, then low
+// (on) until TOP. On-time = (77 - OCR2B) of 78 ticks.
+// OCR2A/OCR2B are double-buffered in PWM mode: safe to change any time.
+void display_set_brightness(uint8_t percent)
+{
+	if (percent > 100)
+	{
+		percent = 100;
+	}
+
+	uint8_t on_ticks =
+		(uint8_t)(((uint16_t)percent * 78U + 50U) / 100U);
+
+	if (on_ticks > 77)
+	{
+		on_ticks = 77;
+	}
+
+	OCR2B = (uint8_t)(77 - on_ticks);
+}
+
+
 //---- Initialize display timer: 2 MHz / 64 / 78 = 400 Hz ----
+// Mode 7 (fast PWM, TOP = OCR2A): the COMPA interrupt still fires once per
+// 2.5 ms digit slot, exactly as before; OC2B on PD3 gives the dimming.
 void display_timer2_init(void)
 {
-	TCCR2A = (1 << WGM21);
-	TCCR2B = (1 << CS22);
 	OCR2A = 77;
+
+	display_set_brightness(DISPLAY_BRIGHTNESS);
+
 	TCNT2 = 0;
+
+	TCCR2A =
+		(1 << COM2B1) |
+		(1 << WGM21) |
+		(1 << WGM20);
+
+	TCCR2B =
+		(1 << WGM22) |
+		(1 << CS22);
+
 	TIFR2 = (1 << OCF2A);
 	TIMSK2 |= (1 << OCIE2A);
 }

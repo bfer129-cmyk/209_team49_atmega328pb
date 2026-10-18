@@ -126,6 +126,8 @@
 
 // The reference voltage: the board's 5 V rail (AVCC). Measure it at TP_5V
 // and put the real value here.
+// If TP_5V measures ~4.58 V: set ADC_REF to that and put CAL_V / CAL_I back
+// to 1.000 (the 0.917 below is what a ~4.58 V rail looks like).
 #define ADC_REF 5.0f
 
 // Datasheet: ADC = Vin x 1024 / Vref
@@ -175,8 +177,9 @@
 // CAL_V: multimeter V / displayed V, load DISCONNECTED (or light).
 // CAL_I: multimeter I / displayed I, at an in-spec load (2.5-7.5 VA).
 // (No CAL_C here: the SMT divider already measures V_load directly.)
-#define CAL_V 1.000f
-#define CAL_I 1.000f
+// 18 Oct, vs scope at 100.4 ohm and 22.3 ohm: V and I both read ~9 % high.
+#define CAL_V 0.917f
+#define CAL_I 0.917f
 
 // Reading offsets, added AFTER the gain:  shown = CAL x measured + OFFSET.
 // OFFSET_V in volts (added to Vrms), OFFSET_I in mA (added to Irms).
@@ -184,8 +187,9 @@
 // scaled by the same factors, so PF and Q stay as measured.
 // Fix the DC level below first: a wrong DC level is the usual real cause of
 // a reading that is off by a fixed amount.
+// OFFSET_I from the same two points (unverified: check with a 3rd load).
 #define OFFSET_V 0.000f
-#define OFFSET_I 0.0f
+#define OFFSET_I 4.4f
 
 
 //---- DC level of each channel (what counts as "zero" in the samples) ----
@@ -237,6 +241,11 @@
 #define SH_OE_PORT PORTD
 #define SH_OE_DDR DDRD
 #define SH_OE_PIN PD3
+
+// Display brightness, 0-100 %. PD3 (OE) is also OC2B, so Timer2 drives OE
+// with hardware PWM: no extra CPU time. Change at run time with
+// display_set_brightness(). 100 = as bright as before (~99 %).
+#define DISPLAY_BRIGHTNESS 30
 
 
 //---- Debug ----
