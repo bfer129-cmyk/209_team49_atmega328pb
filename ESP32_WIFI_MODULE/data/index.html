@@ -2,64 +2,104 @@
 <html>
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Team 49 Dashboard</title>
-  <link rel="stylesheet" href="style.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e4e7ed">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Team 49">
+  <title>Team 49 Energy Monitor</title>
+  <link rel="stylesheet" href="home.css">
 </head>
-<body>
-  <div class="layout">
+<body data-page="home">
 
-    <!-- Top left: voltage wave -->
-    <div class="card panel-v">
-      <canvas id="waveV" class="wave"></canvas>
-      <div class="row">
-        <div><div class="label">Vrms</div><div id="rV" class="value">--</div></div>
-        <div><div class="label">Vpk</div><div id="pV" class="value">--</div></div>
-        <div><div class="label">Frequency</div><div class="value fq">--</div></div>
+  <!-- Top bar: team name + connection status -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div>
+      <div>
+        <div class="brand-name">Team 49</div>
+        <div class="brand-sub">Energy Monitor</div>
       </div>
     </div>
+    <div id="status" class="status"><span class="dot"></span><span id="statusText">Connecting</span></div>
+  </header>
 
-    <!-- Bottom left: current wave -->
-    <div class="card panel-i">
-      <canvas id="waveI" class="wave"></canvas>
-      <div class="row">
-        <div><div class="label">Irms</div><div id="rC" class="value amber">--</div></div>
-        <div><div class="label">Ipk</div><div id="pC" class="value amber">--</div></div>
-        <div><div class="label">Frequency</div><div class="value amber fq">--</div></div>
+  <main class="dash">
+
+    <!-- 1. V rms: ring gauge -->
+    <section class="tile t-v">
+      <div class="tile-head">
+        <div class="icon"><svg viewBox="0 0 24 24"><path d="M2 12c2.5-6 5-6 7.5 0s5 6 7.5 0 3.5-4 5-2"/></svg></div>
+        <h2>V rms</h2>
+        <div class="head-val" id="hFq">--</div>
       </div>
-    </div>
-
-    <!-- Right, full height: real power -->
-    <div class="card panel-p">
-      <h2>Real Power</h2>
-      <div class="helix-box"><canvas id="helix" class="helix"></canvas></div>
-      <div id="rP" class="value big">--</div>
-      <div class="meter"><div id="meterFill" class="meter-fill"></div></div>
-      <div class="meter-labels"><span>0 W</span><span id="meterMax">5 W</span></div>
-      <div class="hint">Drag to spin · Tap to burst</div>
-    </div>
-
-    <!-- Bottom, full width: history saved on the ESP32 -->
-    <div class="card panel-h">
-      <div class="hist-head">
-        <h2>History</h2>
-        <div class="tabs" id="histWhat">
-          <button data-k="p" class="on">Power</button>
-          <button data-k="v">Voltage</button>
-          <button data-k="i">Current</button>
+      <div class="sub"><span>Live RMS voltage</span><span>frequency</span></div>
+      <div class="gauge-wrap">
+        <div class="side-stats">
+          <div><b id="sVpk">--</b><span>peak</span></div>
+          <div><b id="sVrange">--</b><span>range</span></div>
         </div>
-        <div class="tabs" id="histRange">
-          <button data-m="10">10 min</button>
-          <button data-m="30">30 min</button>
-          <button data-m="60" class="on">60 min</button>
-        </div>
+        <div class="canvas-box gauge-box"><canvas id="gauge"></canvas></div>
       </div>
-      <div class="hist-box"><canvas id="histChart" class="hist-chart"></canvas></div>
-      <div class="hist-note" id="histNote">Loading history…</div>
-    </div>
+      <div class="foot"><span class="legend"><i></i>Lowest → highest this session</span></div>
+    </section>
 
-  </div>
+    <!-- 2. I pk: lollipop chart of the last 2 minutes -->
+    <section class="tile t-i">
+      <div class="tile-head">
+        <div class="icon"><svg viewBox="0 0 24 24"><path d="M12 20V5M6 11l6-6 6 6"/></svg></div>
+        <h2>I pk</h2>
+        <div class="head-val" id="hIpk">--</div>
+      </div>
+      <div class="sub"><span id="iNote">Peak current · last 2 minutes</span><span>right now</span></div>
+      <div class="canvas-box lolli-box"><canvas id="lolli"></canvas></div>
+    </section>
 
-  <script src="script.js"></script>
+    <!-- 3. Options: the three buttons from the sketch -->
+    <section class="tile t-menu">
+      <div class="tile-head">
+        <div class="icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></div>
+        <h2>More</h2>
+      </div>
+      <div class="sub"><span>Dig deeper into your readings</span></div>
+      <nav class="menu">
+        <a href="advanced.html" data-nav class="dark">
+          <span class="m-ico"><svg viewBox="0 0 24 24"><path d="M2 12c2.5-6 5-6 7.5 0s5 6 7.5 0 3.5-4 5-2"/></svg></span>
+          <span class="m-txt"><b>Advanced data</b><small>Live waveforms &amp; power helix</small></span>
+          <span class="chev">›</span>
+        </a>
+        <a href="history.html" data-nav>
+          <span class="m-ico"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 15 4-5 3 3 5-6"/></svg></span>
+          <span class="m-txt"><b>History</b><small>V rms, I pk &amp; power over the last hour</small></span>
+          <span class="chev">›</span>
+        </a>
+        <a href="energy.html" data-nav>
+          <span class="m-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M14.8 9.4c-.5-.9-1.5-1.4-2.8-1.4-1.6 0-2.8.8-2.8 1.9s1.1 1.6 2.8 2 2.8.9 2.8 2-1.2 2-2.8 2c-1.3 0-2.4-.5-2.9-1.5M12 6.3v11.4"/></svg></span>
+          <span class="m-txt"><b>Energy &amp; cost</b><small>Usage, NZ$ cost &amp; CO₂ estimate</small></span>
+          <span class="chev">›</span>
+        </a>
+      </nav>
+    </section>
+
+    <!-- 4. Real power: big number + smooth curve -->
+    <section class="tile t-p">
+      <div class="tile-head">
+        <div class="icon"><svg viewBox="0 0 24 24" class="fill"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div>
+        <h2>Real power</h2>
+        <div class="head-val" id="hPf">--</div>
+      </div>
+      <div class="sub"><span>What your load actually uses</span><span>power factor</span></div>
+      <div class="power-wrap">
+        <div class="huge"><span id="pBig">--</span><small id="pUnit">W</small></div>
+        <div class="canvas-box curve-box"><canvas id="curve"></canvas></div>
+      </div>
+      <div class="foot">
+        <span id="pAvg">Average over 10 min: --</span>
+        <span class="trend" id="pTrend"><i>→</i><b>Steady</b></span>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="home.js"></script>
 </body>
 </html>

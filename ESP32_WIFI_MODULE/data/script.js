@@ -49,12 +49,12 @@ function fakeHistory() {
   return { every: 5, p, v, i };
 }
 
-if (DEMO) {                                                // little badge so you know it's fake
-  const tag = document.createElement('div');
-  tag.textContent = 'DEMO DATA';
-  tag.style.cssText = 'position:fixed;top:10px;right:10px;background:#16161d;color:#fff;' +
-    'font:600 11px -apple-system,sans-serif;letter-spacing:1px;padding:5px 10px;border-radius:999px;z-index:9';
-  document.body.appendChild(tag);
+// Status pill in the top bar: Live (green) / Offline (red) / Demo
+function setStatus(state) {
+  const pill = document.getElementById('status');
+  pill.className = 'status ' + state;
+  document.getElementById('statusText').textContent =
+    state === 'live' ? 'Live' : state === 'demo' ? 'Demo data' : 'Offline';
 }
 
 // ---------- Get new data from the ESP32 ----------
@@ -63,6 +63,7 @@ const keys = ['rV', 'pV', 'rC', 'pC', 'rP'];
 async function update() {
   try {
     const d = DEMO ? fakeData() : await (await fetch('/data')).json();
+    setStatus(DEMO ? 'demo' : 'live');
 
     keys.forEach(k => {
       document.getElementById(k).textContent = d[k];
@@ -85,7 +86,7 @@ async function update() {
     const th = split(d.th);
     if (th) waves.i.shift = th.num * Math.PI / 180;
   } catch (e) {
-    // ESP32 not reachable - keep showing the last values
+    setStatus('offline');      // ESP32 not reachable - keep showing the last values
   }
 }
 
@@ -102,6 +103,7 @@ function drawWave(w, time) {
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, width, height);
+  if (!width || !height) return;      // hidden on this phone tab
 
   // Smoothly grow/shrink toward the newest peak
   w.amp += (w.target - w.amp) * 0.08;
@@ -229,6 +231,7 @@ function drawHelix(now) {
   if (c.width !== w * dpr || c.height !== h * dpr) { c.width = w * dpr; c.height = h * dpr; }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
+  if (!w || !h) { helix.lastNow = now; return; }   // hidden on this phone tab
 
   const dt = helix.lastNow === null ? 0 : Math.min(0.05, (now - helix.lastNow) / 1000);
   helix.lastNow = now;
@@ -485,11 +488,17 @@ function setupTabs(id, onPick) {
 setupTabs('histWhat', (b) => { hist.what = b.dataset.k; });
 setupTabs('histRange', (b) => { hist.minutes = Number(b.dataset.m); });
 
+hist.canvas.addEventListener('pointerdown', (e) => {   // tap on a phone
+  hist.hover = e.clientX - hist.canvas.getBoundingClientRect().left;
+  drawHistory();
+});
 hist.canvas.addEventListener('pointermove', (e) => {
   hist.hover = e.clientX - hist.canvas.getBoundingClientRect().left;
   drawHistory();
 });
-hist.canvas.addEventListener('pointerleave', () => { hist.hover = null; drawHistory(); });
+hist.canvas.addEventListener('pointerleave', (e) => {
+  if (e.pointerType === 'mouse') { hist.hover = null; drawHistory(); }   // on a phone the value stays until you tap elsewhere
+});
 window.addEventListener('resize', drawHistory);
 
 loadHistory();
@@ -503,6 +512,20 @@ function animate(ms) {
   drawHelix(ms);
   requestAnimationFrame(animate);
 }
+
+// ---------- Phone tab bar: Live / Power / History ----------
+function showView(name) {
+  document.querySelectorAll('.card[data-view]').forEach(c => c.classList.toggle('show', c.dataset.view === name));
+  document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.go === name));
+  window.scrollTo(0, 0);
+  requestAnimationFrame(drawHistory);   // redraw the graph now that it's visible
+}
+document.querySelector('.tabbar').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (b) showView(b.dataset.go);
+});
+showView('live');
+if (DEMO) setStatus('demo');
 
 setInterval(update, 500);
 update();

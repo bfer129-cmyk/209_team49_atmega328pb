@@ -1,0 +1,311 @@
+/* =====================================================================
+   Team 49 - Home, History and Energy pages
+   (the Advanced data page still uses style.css)
+   ===================================================================== */
+
+/* ---------- Colours (change these to restyle everything) ---------- */
+:root {
+  --page:   #e4e7ed;   /* page background */
+  --card:   #f6f6f7;   /* tiles */
+  --text:   #16161d;   /* main text */
+  --muted:  #8a8a99;   /* small labels */
+  --line:   #d9dbe1;   /* tracks and borders */
+  --blue:   #1e40af;   /* main colour (dark blue) */
+  --yellow: #eab308;   /* second colour */
+  --soft:   #f2e2a4;   /* light yellow (range arc) */
+}
+
+* { box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  background: var(--page);
+  color: var(--text);
+  margin: 0;
+  padding: 18px 18px 30px;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+a { color: inherit; text-decoration: none; }
+
+/* ---------- Top bar ---------- */
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  max-width: 980px;
+  margin: 0 auto 18px;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.logo {
+  width: 38px; height: 38px;
+  border-radius: 12px;
+  background: var(--blue);
+  display: grid; place-items: center;
+}
+.logo svg { width: 20px; height: 20px; fill: var(--yellow); }
+.brand-name { font-weight: 700; font-size: 17px; }
+.brand-sub { font-size: 12px; color: var(--muted); }
+
+/* Back button on the History / Energy pages */
+.back {
+  width: 38px; height: 38px;
+  border-radius: 12px;
+  background: var(--card);
+  display: grid; place-items: center;
+  font-size: 26px; line-height: 1;
+  padding-bottom: 3px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+}
+.back:active { transform: scale(0.94); }
+
+/* Live / Offline / Demo pill */
+.status {
+  display: flex; align-items: center; gap: 7px;
+  background: var(--card);
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 13px; font-weight: 600;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+}
+.status .dot { width: 8px; height: 8px; border-radius: 50%; background: #b0b0be; }
+.status.live .dot { background: #22c55e; animation: pulse 1.6s infinite; }
+.status.offline .dot { background: #ef4444; }
+.status.demo { background: var(--text); color: #fff; }
+.status.demo .dot { background: var(--yellow); }
+@keyframes pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6); }
+  70%  { box-shadow: 0 0 0 7px rgba(34, 197, 94, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+}
+
+/* ---------- Tiles (the four boxes) ---------- */
+.dash {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-areas:
+    "v i"
+    "menu p";
+  gap: 18px;
+  max-width: 980px;
+  margin: 0 auto;
+}
+.t-v    { grid-area: v; }
+.t-i    { grid-area: i; }
+.t-menu { grid-area: menu; }
+.t-p    { grid-area: p; }
+
+.tile {
+  background: var(--card);
+  border-radius: 6px;
+  padding: 22px 24px 20px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(30, 40, 70, 0.06);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tile-head { display: flex; align-items: center; gap: 12px; }
+.tile-head h2 {
+  margin: 0;
+  font-size: 25px;
+  font-weight: 400;
+  letter-spacing: -0.3px;
+  flex: 1;
+}
+.icon {
+  width: 30px; height: 30px;
+  border-radius: 4px;
+  background: #dfe2e6;
+  display: grid; place-items: center;
+  flex-shrink: 0;
+}
+.icon svg {
+  width: 17px; height: 17px;
+  fill: none; stroke: var(--text); stroke-width: 2.2;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.icon svg.fill { fill: var(--text); stroke: none; }
+.head-val {
+  font-size: 25px;
+  font-weight: 400;
+  letter-spacing: -0.3px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.sub {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: #6b6b78;
+  margin: 8px 0 6px;
+}
+
+.foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: #6b6b78;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+/* Canvases sit inside a box with a fixed height, so they never resize in a loop */
+.canvas-box { position: relative; width: 100%; }
+.canvas-box canvas {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  display: block;
+  touch-action: pan-y;
+}
+
+/* ---------- V rms tile ---------- */
+.gauge-wrap { display: flex; align-items: center; gap: 8px; flex: 1; }
+.side-stats { display: grid; gap: 16px; min-width: 96px; }
+.side-stats div { display: flex; align-items: baseline; gap: 7px; }
+.side-stats b { font-size: 21px; font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.side-stats span { font-size: 15px; color: #6b6b78; }
+.gauge-box { height: 230px; flex: 1; }
+.legend { display: flex; align-items: center; gap: 7px; }
+.legend i { width: 18px; height: 6px; border-radius: 3px; background: var(--soft); }
+
+/* ---------- I pk tile ---------- */
+.lolli-box { height: 230px; margin-top: 4px; flex: 1; }
+
+/* ---------- Menu tile ---------- */
+.menu { display: grid; gap: 10px; margin-top: 10px; }
+.menu a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: #ebecef;
+  transition: transform 0.12s, background 0.2s;
+}
+.menu a:hover { background: #e2e4e9; }
+.menu a:active { transform: scale(0.98); }
+.menu a.dark { background: var(--blue); color: #fff; }
+.menu a.dark:hover { background: #1b3a9e; }
+.m-ico {
+  width: 36px; height: 36px;
+  border-radius: 9px;
+  background: #fff;
+  display: grid; place-items: center;
+  flex-shrink: 0;
+}
+.dark .m-ico { background: rgba(255, 255, 255, 0.14); }
+.m-ico svg {
+  width: 19px; height: 19px;
+  fill: none; stroke: var(--text); stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.dark .m-ico svg { stroke: var(--yellow); }
+.m-txt { flex: 1; display: grid; gap: 2px; }
+.m-txt b { font-size: 16px; font-weight: 600; }
+.m-txt small { font-size: 12px; color: #6b6b78; }
+.dark .m-txt small { color: rgba(255, 255, 255, 0.7); }
+.chev { font-size: 26px; line-height: 1; color: #9a9aa8; }
+.dark .chev { color: rgba(255, 255, 255, 0.8); }
+
+/* ---------- Real power tile ---------- */
+.power-wrap { display: flex; align-items: center; gap: 6px; flex: 1; }
+.huge {
+  font-size: 88px;
+  font-weight: 200;
+  letter-spacing: -4px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.huge small { font-size: 22px; font-weight: 400; letter-spacing: 0; margin-left: 4px; color: #6b6b78; }
+.curve-box { height: 200px; flex: 1; min-width: 0; }
+.trend {
+  display: flex; align-items: center; gap: 0;
+  font-size: 12px;
+}
+.trend i {
+  width: 22px; height: 22px;
+  border: 1.5px solid var(--text);
+  border-radius: 50%;
+  display: grid; place-items: center;
+  font-style: normal; font-size: 12px;
+  margin-right: 4px;
+}
+.trend b {
+  background: var(--text); color: #fff;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 5px;
+}
+
+/* =====================================================================
+   History + Energy pages
+   ===================================================================== */
+.page { max-width: 980px; margin: 0 auto; display: grid; gap: 18px; }
+.page-title { display: flex; align-items: center; gap: 12px; }
+.page-title h1 { margin: 0; font-size: 22px; font-weight: 600; }
+.page-title p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+
+.range {
+  display: flex;
+  background: #d9dce3;
+  border-radius: 10px;
+  padding: 3px;
+  justify-self: start;
+}
+.range button {
+  border: 0;
+  background: none;
+  font: inherit; font-size: 13px; font-weight: 600;
+  color: #55556a;
+  padding: 7px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.range button.on { background: var(--card); color: var(--text); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); }
+
+.hist-box { height: 210px; margin-top: 6px; }
+.stats-row { font-size: 12px; color: #6b6b78; line-height: 1.5; }
+.stats-row b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.note { font-size: 12px; color: var(--muted); text-align: center; margin: 0; }
+
+/* Energy page */
+.energy-main { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-top: 10px; }
+.cards3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.stat-big { font-size: 46px; font-weight: 300; letter-spacing: -1.5px; line-height: 1.05; margin-top: 14px; font-variant-numeric: tabular-nums; }
+.stat-big small { font-size: 17px; font-weight: 400; letter-spacing: 0; color: #6b6b78; margin-left: 3px; }
+.energy-box { height: 150px; flex: 1; min-width: 240px; }
+.fine { font-size: 11px; color: var(--muted); line-height: 1.5; margin: 0; }
+
+/* =====================================================================
+   Phone layout
+   ===================================================================== */
+@media (max-width: 720px) {
+  body {
+    padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+             max(26px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  }
+  .dash {
+    grid-template-columns: 1fr;
+    grid-template-areas: "v" "i" "p" "menu";   /* the three options sit at the bottom */
+    gap: 14px;
+  }
+  .tile { padding: 18px 18px 16px; }
+  .tile-head h2, .head-val { font-size: 22px; }
+  .gauge-box { height: 200px; }
+  .side-stats { min-width: 84px; gap: 12px; }
+  .side-stats b { font-size: 18px; }
+  .side-stats span { font-size: 13px; }
+  .lolli-box { height: 200px; flex: none; }
+  .huge { font-size: 68px; letter-spacing: -3px; }
+  .curve-box { height: 160px; }
+  .cards3 { grid-template-columns: 1fr; gap: 14px; }
+  .stat-big { font-size: 40px; }
+  .hist-box { height: 190px; }
+}
