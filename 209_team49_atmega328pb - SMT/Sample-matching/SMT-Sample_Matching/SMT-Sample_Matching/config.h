@@ -178,8 +178,8 @@
 // CAL_I: multimeter I / displayed I, at an in-spec load (2.5-7.5 VA).
 // (No CAL_C here: the SMT divider already measures V_load directly.)
 // 18 Oct, vs scope at 100.4 ohm and 22.3 ohm: V and I both read ~9 % high.
-#define CAL_V 0.917f
-#define CAL_I 0.917f
+#define CAL_V 0.964f
+#define CAL_I 0.976f
 
 // Reading offsets, added AFTER the gain:  shown = CAL x measured + OFFSET.
 // OFFSET_V in volts (added to Vrms), OFFSET_I in mA (added to Irms).
@@ -189,7 +189,7 @@
 // a reading that is off by a fixed amount.
 // OFFSET_I from the same two points (unverified: check with a 3rd load).
 #define OFFSET_V 0.000f
-#define OFFSET_I 4.4f
+#define OFFSET_I 5.0f
 
 
 //---- DC level of each channel (what counts as "zero" in the samples) ----
