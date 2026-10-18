@@ -44,6 +44,7 @@
 //---- Sampling: 16 samples x 125 us = 2.000 ms = one 500 Hz cycle ----
 
 #define SAMPLES_PER_CHANNEL 16
+#define SAMPLES_SHIFT 4   // log2(SAMPLES_PER_CHANNEL)
 
 // Timer1 prescaler 1 -> 0.5 us per tick
 #define TIMER1_CLOCK_BITS (1 << CS10)
@@ -65,9 +66,19 @@
 
 //---- ADC channels and reference ----
 
-// AREF is wired to 5 V on this board, so REFS1:0 must be 00 (external AREF).
-// Never select AVCC or the internal 1.1 V: they would be shorted to AREF.
-#define ADC_REF_BITS 0
+// ADC reference: AVCC (REFS1:0 = 01).
+// On the SMT board AVCC (U4-18) and AREF (U4-20) are both on the same 5 V net,
+// so selecting AVCC is safe, and it still works if the AREF connection is
+// ever bad (on the THT board, external AREF read ~2x too high for that reason).
+// Never select the internal 1.1 V.
+#define ADC_REF_BITS (1 << REFS0)
+
+// Start-up check of the 2.5VB rail (ADC6). Expected ~512 counts (2.5 V of 5 V).
+// Outside this range the reading is treated as bad: a warning is printed and
+// the nominal value is used instead, so the measurements stay sensible.
+#define BIAS_MIN_RAW 200
+#define BIAS_MAX_RAW 800
+#define BIAS_NOMINAL_RAW 512
 
 #define ADC_CH_V 0      // PC0 / ADC0 = Vvm
 #define ADC_CH_I 1      // PC1 / ADC1 = Vim1
@@ -102,14 +113,19 @@
 #define MAINS_CYCLES_PER_SCROLL 500
 
 // I peak source:
-// 0 = largest sample (measured; up to ~3.5 % FS off in simulation)
-// 1 = sqrt(2) x Irms (0.3 %; exact for the sinusoidal R/L test loads)
-#define IPEAK_FROM_RMS 0
+// 0 = largest sample (noise pushes it high: ~19 % high at light load on the
+//     THT board)
+// 1 = sqrt(2) x Irms (exact for the sinusoidal R/L test loads)
+#define IPEAK_FROM_RMS 1
+
+// V peak source, same idea (THT board: largest sample read ~5 % high)
+#define VPEAK_FROM_RMS 1
 
 
 //---- ADC scaling ----
 
-// AREF = the 5 V rail. Measure it and put the real value here.
+// The reference voltage: the board's 5 V rail (AVCC). Measure it at TP_5V
+// and put the real value here.
 #define ADC_REF 5.0f
 
 // Datasheet: ADC = Vin x 1024 / Vref
@@ -148,9 +164,41 @@
 #define RI_FB 12000.0f // R10 = R23
 
 // R8 || R9 = 1 ohm || 1 ohm. Calibrate against a multimeter.
-#define Rs 0.525f
+#define Rs 0.5f
 
 #define I_INVERTED 1
+
+
+//---- Calibration ----
+// SMT board's OWN values: start at 1.000. The THT board's numbers don't apply
+// (different divider, gains and shunt).
+// CAL_V: multimeter V / displayed V, load DISCONNECTED (or light).
+// CAL_I: multimeter I / displayed I, at an in-spec load (2.5-7.5 VA).
+// (No CAL_C here: the SMT divider already measures V_load directly.)
+#define CAL_V 1.000f
+#define CAL_I 1.000f
+
+// Reading offsets, added AFTER the gain:  shown = CAL x measured + OFFSET.
+// OFFSET_V in volts (added to Vrms), OFFSET_I in mA (added to Irms).
+// V peak / I peak follow when VPEAK_FROM_RMS / IPEAK_FROM_RMS = 1. P is
+// scaled by the same factors, so PF and Q stay as measured.
+// Fix the DC level below first: a wrong DC level is the usual real cause of
+// a reading that is off by a fixed amount.
+#define OFFSET_V 0.000f
+#define OFFSET_I 0.0f
+
+
+//---- DC level of each channel (what counts as "zero" in the samples) ----
+// 0 = the 2.5VB rail reading (ADC6) + V_DC_TRIM / I_DC_TRIM below
+// 1 = automatic: each cycle's own average (16 samples = exactly one mains
+//     cycle), which also removes the op-amp offsets. Trims are ignored.
+#define DC_REMOVE_AUTO 0
+
+// ADC counts added to the 2.5VB reading for each channel (1 count = 4.9 mV).
+// Copy the "DC" line from the UART report: it prints how far each channel's
+// real DC level sits from 2.5VB. Fractions are fine (e.g. 1.5f).
+#define V_DC_TRIM 0.0f
+#define I_DC_TRIM 0.0f
 
 
 //---- Fixed-point scaling ----
