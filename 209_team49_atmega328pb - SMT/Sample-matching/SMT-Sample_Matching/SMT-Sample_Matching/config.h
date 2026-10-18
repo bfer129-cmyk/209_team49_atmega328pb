@@ -116,10 +116,10 @@
 // 0 = largest sample (noise pushes it high: ~19 % high at light load on the
 //     THT board)
 // 1 = sqrt(2) x Irms (exact for the sinusoidal R/L test loads)
-#define IPEAK_FROM_RMS 1
+#define IPEAK_FROM_RMS 0
 
 // V peak source, same idea (THT board: largest sample read ~5 % high)
-#define VPEAK_FROM_RMS 1
+#define VPEAK_FROM_RMS 0
 
 
 //---- ADC scaling ----
