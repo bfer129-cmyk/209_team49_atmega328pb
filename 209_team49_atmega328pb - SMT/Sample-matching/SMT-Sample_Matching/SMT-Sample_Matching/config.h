@@ -148,11 +148,11 @@
 //      + input through R21 (8.2k), feedback R12 = R25 = 12k.
 // V_out = 2.5VB - (12k / 8.18k) x (Vvs - Vis)  -> inverted
 
-#define Ra 56000.0f   // R1
-#define Rb 2700.0f    // R6
+#define Ra 55830.0f   // R1
+#define Rb 2698.0f    // R6
 
-#define RV_IN 8176.0f  // R15 + R1||R6
-#define RV_FB 12000.0f // R12
+#define RV_IN 8173.0f  // R15 + R1||R6
+#define RV_FB 11980.0f // R12
 
 #define V_INVERTED 1
 
@@ -160,11 +160,11 @@
 //---- Current channel (U3A) ----
 // V_out = 2.5VB - (R10 / R13) x V_shunt  -> inverted
 
-#define RI_IN 3300.0f  // R13 = R19
-#define RI_FB 12000.0f // R10 = R23
+#define RI_IN 3290.0f  // R13 = R19
+#define RI_FB 11980.0f // R10 = R23
 
 // R8 || R9 = 1 ohm || 1 ohm. Calibrate against a multimeter.
-#define Rs 0.5f
+#define Rs 0.525f
 
 #define I_INVERTED 1
 
