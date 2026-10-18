@@ -471,7 +471,7 @@ void process_adc_samples(void)
 		>> A_SHIFT
 		);
 
-#if VSENSE_R4_TO_GND
+		#if VSENSE_R4_TO_GND
 		// Original wiring: the amp subtracts the full shunt voltage, so
 		// v_cV here is Vin - 21.6 x V_shunt. Add back the over-subtracted
 		// part: V_load = V_m + c x i. i_samples[i] is at the same point of
@@ -481,7 +481,7 @@ void process_adc_samples(void)
 		((int32_t)i_mA * V_CORR_K) >>
 		10
 		);
-#endif
+		#endif
 
 		uint16_t av =
 		(v_cV >= 0)
@@ -581,10 +581,38 @@ void average_and_store(void)
 	v_mean_sq
 	);
 
-	uint16_t i_rms_mA =
+	uint16_t i_rms_raw_mA =
 	isqrt32(
 	i_mean_sq
 	);
+
+	// Two-point current calibration: CAL_I sets the gain (in A_I), and
+	// CAL_I_OFFSET_mA adds a fixed offset. The offset ramps in from 0 mA to
+	// CAL_I_OFFSET_FULL_mA, so a disconnected load still reads ~0 mA.
+	uint16_t i_rms_mA =
+	i_rms_raw_mA;
+
+	if (i_rms_raw_mA > 0)
+	{
+		uint16_t ramp =
+		(i_rms_raw_mA < CAL_I_OFFSET_FULL_mA)
+		?
+		i_rms_raw_mA
+		:
+		CAL_I_OFFSET_FULL_mA;
+
+		i_rms_mA =
+		(uint16_t)(
+		i_rms_raw_mA +
+		(
+		(uint32_t)CAL_I_OFFSET_mA_X10 *
+		ramp /
+		CAL_I_OFFSET_FULL_mA +
+		5UL
+		) /
+		10UL
+		);
+	}
 
 	int64_t p_mean =
 	p_sum /
@@ -609,6 +637,19 @@ void average_and_store(void)
 	{
 		p_raw =
 		(uint32_t)p_mean;
+	}
+
+	// Scale P by the same current correction so PF stays unchanged
+	if (i_rms_raw_mA > 0)
+	{
+		p_raw =
+		(uint32_t)(
+		(
+		(uint64_t)p_raw *
+		i_rms_mA
+		) /
+		i_rms_raw_mA
+		);
 	}
 
 	uint32_t s_raw =
@@ -676,7 +717,7 @@ void average_and_store(void)
 	phase_sum_millideg /
 	(int32_t)cycle_count;
 
-#if VSENSE_R4_TO_GND
+	#if VSENSE_R4_TO_GND
 	// The raw V samples cross zero at V_m, not V_load, so the zero-crossing
 	// phase is off. Use PF instead (magnitude only).
 	theta_millideg =
@@ -685,7 +726,7 @@ void average_and_store(void)
 	57295.78f +
 	0.5f
 	);
-#endif
+	#endif
 
 	if (freq_ready)
 	{
@@ -802,7 +843,7 @@ void average_and_store(void)
 	power_data.current_rms_mA =
 	i_rms_mA;
 
-#if IPEAK_FROM_RMS
+	#if IPEAK_FROM_RMS
 	power_data.current_peak_mA =
 	(uint16_t)(
 	(
@@ -812,10 +853,18 @@ void average_and_store(void)
 	) /
 	1000UL
 	);
-#else
+	#else
 	power_data.current_peak_mA =
-	i_peak_max;
-#endif
+	(uint16_t)(
+	i_rms_raw_mA
+	?
+	(uint32_t)i_peak_max *
+	i_rms_mA /
+	i_rms_raw_mA
+	:
+	i_peak_max
+	);
+	#endif
 
 	power_data.real_power_cW =
 	p_cW;
@@ -980,15 +1029,15 @@ void send_power_data_simple(void)
 
 	if (power_data.p_negative)
 	{
-#if VSENSE_R4_TO_GND
+		#if VSENSE_R4_TO_GND
 		usart_transmit_array(
 		"P < 0 (shown as positive): shunt correction too small, raise CAL_C\r\n"
 		);
-#else
+		#else
 		usart_transmit_array(
 		"P < 0 (shown as positive): current sense polarity reversed\r\n"
 		);
-#endif
+		#endif
 	}
 
 	usart_transmit_array(
