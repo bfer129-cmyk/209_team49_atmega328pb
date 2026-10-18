@@ -11,25 +11,9 @@
 static int32_t A_V;
 static int32_t A_I;
 
-#if (1 << SAMPLES_SHIFT) != SAMPLES_PER_CHANNEL
-#error "SAMPLES_SHIFT must be log2(SAMPLES_PER_CHANNEL)"
-#endif
+static int32_t V_OFFSET;
 
-// Manual DC trims in 1/16 counts (constant-folded by the compiler)
-#define V_DC_TRIM_XN \
-	((int32_t)(V_DC_TRIM * SAMPLES_PER_CHANNEL + ((V_DC_TRIM >= 0) ? 0.5f : -0.5f)))
-#define I_DC_TRIM_XN \
-	((int32_t)(I_DC_TRIM * SAMPLES_PER_CHANNEL + ((I_DC_TRIM >= 0) ? 0.5f : -0.5f)))
-
-// Reading offsets in the display units (cV, mA)
-#define OFFSET_V_CV \
-	((int32_t)(OFFSET_V * 100.0f + ((OFFSET_V >= 0) ? 0.5f : -0.5f)))
-#define OFFSET_I_MA \
-	((int32_t)(OFFSET_I + ((OFFSET_I >= 0) ? 0.5f : -0.5f)))
-
-// Raw sample totals over the averaging window, for the "DC" report line
-static int32_t v_raw_total = 0;
-static int32_t i_raw_total = 0;
+static int32_t I_OFFSET;
 
 static int64_t v_sq_sum = 0;
 static int64_t i_sq_sum = 0;
@@ -59,10 +43,12 @@ static volatile uint8_t usart_is_paused = 0;
 
 
 //---- Calculate measurement constants ----
-// (The DC level is subtracted per cycle in process_adc_samples, so only
-// the gains are worked out here.)
 void compute_constants(void)
 {
+	float V_DC_BIAS =
+	((float)bias_raw * ADC_REF) /
+	ADC_MAX;
+
 	float voltage_divider_inverse =
 	(Ra + Rb) /
 	Rb;
@@ -75,12 +61,24 @@ void compute_constants(void)
 	(ADC_REF / ADC_MAX) *
 	voltage_divider_inverse *
 	voltage_opamp_inverse *
-	CAL_V *
 	100.0f;
 
 	A_V =
 	(int32_t)(
 	factor_V *
+	A_SCALE +
+	0.5f
+	);
+
+	float v_off =
+	V_DC_BIAS *
+	voltage_divider_inverse *
+	voltage_opamp_inverse *
+	100.0f;
+
+	V_OFFSET =
+	(int32_t)(
+	v_off *
 	A_SCALE +
 	0.5f
 	);
@@ -93,12 +91,24 @@ void compute_constants(void)
 	(ADC_REF / ADC_MAX) *
 	current_opamp_inverse *
 	(1.0f / Rs) *
-	CAL_I *
 	1000.0f;
 
 	A_I =
 	(int32_t)(
 	factor_I *
+	A_SCALE +
+	0.5f
+	);
+
+	float i_off =
+	V_DC_BIAS *
+	current_opamp_inverse *
+	(1.0f / Rs) *
+	1000.0f;
+
+	I_OFFSET =
+	(int32_t)(
+	i_off *
 	A_SCALE +
 	0.5f
 	);
@@ -245,100 +255,109 @@ static uint16_t isqrt32(uint32_t n)
 
 
 //---- Find interpolated rising zero crossing ----
-// zero_xn = the channel's DC level x SAMPLES_PER_CHANNEL (so a level of
-// 512.4 counts isn't rounded to 512).
 static int32_t find_zero_crossing_milli(
-volatile uint16_t *samples,
-int32_t zero_xn
+volatile uint16_t *samples
 )
 {
-	int32_t first;
-	int32_t second;
-	uint8_t index = 0xFF;
-
 	for (
 	uint8_t i = 0;
 	i < (SAMPLES_PER_CHANNEL - 1);
 	i++
 	)
 	{
-		first =
-		((int32_t)samples[i] << SAMPLES_SHIFT) -
-		zero_xn;
+		int16_t first =
+		(int16_t)samples[i] -
+		(int16_t)bias_raw;
 
-		second =
-		((int32_t)samples[i + 1] << SAMPLES_SHIFT) -
-		zero_xn;
+		int16_t second =
+		(int16_t)samples[i + 1] -
+		(int16_t)bias_raw;
 
 		if (
 		(first <= 0) &&
 		(second > 0)
 		)
 		{
-			index = i;
-			break;
+			uint16_t below =
+			(uint16_t)(-first);
+
+			uint16_t above =
+			(uint16_t)second;
+
+			uint32_t fraction_milli =
+			(
+			(uint32_t)below *
+			1000UL
+			)
+			/
+			(
+			(uint32_t)below +
+			(uint32_t)above
+			);
+
+			return
+			(int32_t)(
+			(uint32_t)i *
+			1000UL +
+			fraction_milli
+			);
 		}
 	}
 
-	if (index == 0xFF)
+	int16_t last =
+	(int16_t)samples[SAMPLES_PER_CHANNEL - 1] -
+	(int16_t)bias_raw;
+
+	int16_t first =
+	(int16_t)samples[0] -
+	(int16_t)bias_raw;
+
+	if (
+	(last <= 0) &&
+	(first > 0)
+	)
 	{
-		// Crossing between the last sample and the first one
-		first =
-		((int32_t)samples[SAMPLES_PER_CHANNEL - 1] << SAMPLES_SHIFT) -
-		zero_xn;
+		uint16_t below =
+		(uint16_t)(-last);
 
-		second =
-		((int32_t)samples[0] << SAMPLES_SHIFT) -
-		zero_xn;
+		uint16_t above =
+		(uint16_t)first;
 
-		if (
-		(first <= 0) &&
-		(second > 0)
+		uint32_t fraction_milli =
+		(
+		(uint32_t)below *
+		1000UL
 		)
-		{
-			index = SAMPLES_PER_CHANNEL - 1;
-		}
-		else
-		{
-			return -1;
-		}
+		/
+		(
+		(uint32_t)below +
+		(uint32_t)above
+		);
+
+		return
+		(int32_t)(
+		(uint32_t)
+		(SAMPLES_PER_CHANNEL - 1) *
+		1000UL +
+		fraction_milli
+		);
 	}
 
-	uint32_t below =
-	(uint32_t)(-first);
-
-	uint32_t above =
-	(uint32_t)second;
-
-	uint32_t fraction_milli =
-	(below * 1000UL) /
-	(below + above);
-
-	return
-	(int32_t)(
-	(uint32_t)index *
-	1000UL +
-	fraction_milli
-	);
+	return -1;
 }
 
 
 //---- Calculate phase from voltage and current ----
-static int32_t calculate_phase_millideg(
-int32_t v_zero_xn,
-int32_t i_zero_xn
-)
+static int32_t calculate_phase_millideg(void)
 {
 	int32_t vzc_milli =
 	find_zero_crossing_milli(
-	v_samples,
-	v_zero_xn
+	v_samples
 	);
 
 	int32_t izc_milli =
 	find_zero_crossing_milli(
-	i_samples,
-	i_zero_xn
+	i_samples
 	);
 
 	if (
@@ -416,62 +435,6 @@ void process_adc_samples(void)
 
 	int32_t p_block = 0;
 
-	// Raw totals of this cycle: 16 samples span exactly one mains cycle,
-	// so total / 16 is the channel's real DC level.
-	int32_t v_raw_sum = 0;
-
-	int32_t i_raw_sum = 0;
-
-	for (
-	uint8_t i = 0;
-	i < SAMPLES_PER_CHANNEL;
-	i++
-	)
-	{
-		v_raw_sum +=
-		v_samples[i];
-
-		i_raw_sum +=
-		i_samples[i];
-	}
-
-	v_raw_total +=
-	v_raw_sum;
-
-	i_raw_total +=
-	i_raw_sum;
-
-	// The DC level ("zero") of each channel, x SAMPLES_PER_CHANNEL
-#if DC_REMOVE_AUTO
-	int32_t v_zero_xn =
-	v_raw_sum;
-
-	int32_t i_zero_xn =
-	i_raw_sum;
-#else
-	int32_t v_zero_xn =
-	((int32_t)bias_raw << SAMPLES_SHIFT) +
-	V_DC_TRIM_XN;
-
-	int32_t i_zero_xn =
-	((int32_t)bias_raw << SAMPLES_SHIFT) +
-	I_DC_TRIM_XN;
-#endif
-
-	// Zero level in the same fixed-point scale as sample x A
-	// (one 64-bit multiply per cycle, not per sample)
-	int32_t v_offset =
-	(int32_t)(
-	((int64_t)v_zero_xn * A_V) >>
-	SAMPLES_SHIFT
-	);
-
-	int32_t i_offset =
-	(int32_t)(
-	((int64_t)i_zero_xn * A_I) >>
-	SAMPLES_SHIFT
-	);
-
 	for (
 	uint8_t i = 0;
 	i < SAMPLES_PER_CHANNEL;
@@ -483,7 +446,7 @@ void process_adc_samples(void)
 		(
 		(int32_t)v_samples[i] *
 		A_V -
-		v_offset
+		V_OFFSET
 		)
 		>> A_SHIFT
 		);
@@ -493,7 +456,7 @@ void process_adc_samples(void)
 		(
 		(int32_t)i_samples[i] *
 		A_I -
-		i_offset
+		I_OFFSET
 		)
 		>> A_SHIFT
 		);
@@ -573,10 +536,7 @@ void process_adc_samples(void)
 	}
 
 	phase_sum_millideg +=
-	calculate_phase_millideg(
-	v_zero_xn,
-	i_zero_xn
-	);
+	calculate_phase_millideg();
 
 	cycle_count++;
 }
@@ -608,76 +568,21 @@ void average_and_store(void)
 	(int64_t)n
 	);
 
-	// Reading offsets (config.h OFFSET_V / OFFSET_I), never below 0
-	uint16_t v_rms_meas =
+	uint16_t v_rms_cV =
 	isqrt32(
 	v_mean_sq
 	);
 
-	uint16_t i_rms_meas =
+	uint16_t i_rms_mA =
 	isqrt32(
 	i_mean_sq
 	);
-
-	int32_t v_rms_adj =
-	(int32_t)v_rms_meas +
-	OFFSET_V_CV;
-
-	int32_t i_rms_adj =
-	(int32_t)i_rms_meas +
-	OFFSET_I_MA;
-
-	if (v_rms_adj < 0)
-	{
-		v_rms_adj = 0;
-	}
-
-	if (i_rms_adj < 0)
-	{
-		i_rms_adj = 0;
-	}
-
-	uint16_t v_rms_cV =
-	(uint16_t)v_rms_adj;
-
-	uint16_t i_rms_mA =
-	(uint16_t)i_rms_adj;
-
-	// DC level of each channel relative to the 2.5VB reading, in
-	// 1/10 counts, for the "DC" report line (what V_DC_TRIM / I_DC_TRIM
-	// should be set to)
-	power_data.dc_v_tenths =
-	(int16_t)(
-	(
-	(v_raw_total - (int32_t)bias_raw * (int32_t)n) * 10L +
-	((v_raw_total >= (int32_t)bias_raw * (int32_t)n) ? (int32_t)(n / 2) : -(int32_t)(n / 2))
-	) /
-	(int32_t)n
-	);
-
-	power_data.dc_i_tenths =
-	(int16_t)(
-	(
-	(i_raw_total - (int32_t)bias_raw * (int32_t)n) * 10L +
-	((i_raw_total >= (int32_t)bias_raw * (int32_t)n) ? (int32_t)(n / 2) : -(int32_t)(n / 2))
-	) /
-	(int32_t)n
-	);
-
-	v_raw_total = 0;
-
-	i_raw_total = 0;
 
 	int64_t p_mean =
 	p_sum /
 	(int64_t)n;
 
 	uint32_t p_raw;
-
-	// P should never be negative on a passive load: if it is, the current
-	// (or voltage) sense polarity is the other way round.
-	power_data.p_negative =
-	(p_mean < 0);
 
 	if (p_mean < 0)
 	{
@@ -690,29 +595,6 @@ void average_and_store(void)
 	{
 		p_raw =
 		(uint32_t)p_mean;
-	}
-
-	// Scale P by the same factors the offsets gave V and I, so that
-	// PF = P / S (and Q) stay as measured. (With both offsets 0 the
-	// compiler drops this.)
-	if (
-	((OFFSET_V_CV != 0) || (OFFSET_I_MA != 0)) &&
-	(v_rms_meas > 0) &&
-	(i_rms_meas > 0)
-	)
-	{
-		p_raw =
-		(uint32_t)(
-		(
-		(uint64_t)p_raw *
-		v_rms_cV *
-		i_rms_mA
-		) /
-		(
-		(uint64_t)v_rms_meas *
-		i_rms_meas
-		)
-		);
 	}
 
 	uint32_t s_raw =
@@ -882,16 +764,8 @@ void average_and_store(void)
 	power_data.voltage_rms_cV =
 	v_rms_cV;
 
-#if VPEAK_FROM_RMS
-	power_data.voltage_peak_cV =
-	(uint16_t)(
-	((uint32_t)v_rms_cV * 1414UL + 500UL) /
-	1000UL
-	);
-#else
 	power_data.voltage_peak_cV =
 	v_peak_max;
-#endif
 
 	power_data.current_rms_mA =
 	i_rms_mA;
@@ -962,68 +836,6 @@ void main_processing(void)
 }
 
 
-//---- Transmit a plain count as label: n ----
-static void usart_transmit_count(
-uint16_t value,
-char *label
-)
-{
-	char buffer[8];
-
-	usart_transmit_array(
-	label
-	);
-
-	usart_transmit_array(
-	": "
-	);
-
-	utoa(
-	value,
-	buffer,
-	10
-	);
-
-	usart_transmit_array(
-	buffer
-	);
-
-	usart_transmit_array(
-	"\r\n"
-	);
-}
-
-
-//---- Transmit signed tenths as +x.x ----
-static void usart_transmit_tenths(int16_t tenths)
-{
-	char buffer[8];
-
-	uint16_t magnitude;
-
-	if (tenths < 0)
-	{
-		usart_transmit_array("-");
-
-		magnitude = (uint16_t)(-tenths);
-	}
-	else
-	{
-		usart_transmit_array("+");
-
-		magnitude = (uint16_t)tenths;
-	}
-
-	utoa(magnitude / 10, buffer, 10);
-	usart_transmit_array(buffer);
-
-	usart_transmit_array(".");
-
-	utoa(magnitude % 10, buffer, 10);
-	usart_transmit_array(buffer);
-}
-
-
 //---- Transmit complete power report ----
 void send_power_data_simple(void)
 {
@@ -1084,46 +896,6 @@ void send_power_data_simple(void)
 	power_data.energy_mWh,
 	"En"
 	);
-
-	// V/I pairs thrown away since the last report because a sample was
-	// missed. Should be 0; if not, check the build is optimised (-Os/-O1).
-	uint16_t dropped;
-
-	ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
-	{
-		dropped =
-		pairs_dropped;
-
-		pairs_dropped = 0;
-	}
-
-	usart_transmit_count(
-	dropped,
-	"dp"
-	);
-
-	// Real DC level of each channel vs the 2.5VB reading, in ADC counts.
-	// With DC_REMOVE_AUTO 0, set V_DC_TRIM / I_DC_TRIM to these values.
-	usart_transmit_array("DC vs 2.5VB (counts): V ");
-	usart_transmit_tenths(power_data.dc_v_tenths);
-	usart_transmit_array("  I ");
-	usart_transmit_tenths(power_data.dc_i_tenths);
-#if DC_REMOVE_AUTO
-	usart_transmit_array("  (auto: removed)\r\n");
-#else
-	usart_transmit_array("  (trims in use: V ");
-	usart_transmit_tenths((int16_t)((V_DC_TRIM_XN * 10L + ((V_DC_TRIM_XN >= 0) ? 8 : -8)) / SAMPLES_PER_CHANNEL));
-	usart_transmit_array(" I ");
-	usart_transmit_tenths((int16_t)((I_DC_TRIM_XN * 10L + ((I_DC_TRIM_XN >= 0) ? 8 : -8)) / SAMPLES_PER_CHANNEL));
-	usart_transmit_array(")\r\n");
-#endif
-
-	if (power_data.p_negative)
-	{
-		usart_transmit_array(
-		"P < 0 (shown as positive): check V_INVERTED / I_INVERTED\r\n"
-		);
-	}
 
 	usart_transmit_array(
 	"\r\n"

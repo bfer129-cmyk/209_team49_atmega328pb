@@ -44,7 +44,6 @@
 //---- Sampling: 16 samples x 125 us = 2.000 ms = one 500 Hz cycle ----
 
 #define SAMPLES_PER_CHANNEL 16
-#define SAMPLES_SHIFT 4   // log2(SAMPLES_PER_CHANNEL)
 
 // Timer1 prescaler 1 -> 0.5 us per tick
 #define TIMER1_CLOCK_BITS (1 << CS10)
@@ -66,19 +65,9 @@
 
 //---- ADC channels and reference ----
 
-// ADC reference: AVCC (REFS1:0 = 01).
-// On the SMT board AVCC (U4-18) and AREF (U4-20) are both on the same 5 V net,
-// so selecting AVCC is safe, and it still works if the AREF connection is
-// ever bad (on the THT board, external AREF read ~2x too high for that reason).
-// Never select the internal 1.1 V.
-#define ADC_REF_BITS (1 << REFS0)
-
-// Start-up check of the 2.5VB rail (ADC6). Expected ~512 counts (2.5 V of 5 V).
-// Outside this range the reading is treated as bad: a warning is printed and
-// the nominal value is used instead, so the measurements stay sensible.
-#define BIAS_MIN_RAW 200
-#define BIAS_MAX_RAW 800
-#define BIAS_NOMINAL_RAW 512
+// AREF is wired to 5 V on this board, so REFS1:0 must be 00 (external AREF).
+// Never select AVCC or the internal 1.1 V: they would be shorted to AREF.
+#define ADC_REF_BITS 0
 
 #define ADC_CH_V 0      // PC0 / ADC0 = Vvm
 #define ADC_CH_I 1      // PC1 / ADC1 = Vim1
@@ -124,10 +113,7 @@
 
 //---- ADC scaling ----
 
-// The reference voltage: the board's 5 V rail (AVCC). Measure it at TP_5V
-// and put the real value here.
-// If TP_5V measures ~4.58 V: set ADC_REF to that and put CAL_V / CAL_I back
-// to 1.000 (the 0.917 below is what a ~4.58 V rail looks like).
+// AREF = the 5 V rail. Measure it and put the real value here.
 #define ADC_REF 5.0f
 
 // Datasheet: ADC = Vin x 1024 / Vref

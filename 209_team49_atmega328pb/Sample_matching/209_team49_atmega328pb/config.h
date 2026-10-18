@@ -19,7 +19,6 @@
 
 #define F_CPU 2000000UL
 
-
 //---- Sampling: 16 samples x 125 us = 2.000 ms = one 500 Hz cycle ----
 
 #define SAMPLES_PER_CHANNEL 16
@@ -43,6 +42,12 @@
 #define ADC_PRESCALER_BITS (1 << ADPS2)
 
 #define BIAS_SAMPLES 32
+
+// Start-up offset check: expected ~2.1 V -> 2.1 / 5.0 x 1024 = ~430 counts.
+// A value outside this window means the board isn't powered yet, so the
+// offset is measured again until it is. Centre it on your TP_Offset reading.
+#define BIAS_MIN_RAW 330
+#define BIAS_MAX_RAW 530
 
 
 //---- Frequency and timing ----
@@ -74,7 +79,7 @@
 // board's 5 V rail, so use the external AREF setting (REFS1:0 = 00).
 // Selecting AVCC would connect the Xplained's own (USB) 5 V to your board's
 // 5 V inside the chip. Never select the internal 1.1 V either.
-#define ADC_REF_BITS (1 << REFS0)
+#define ADC_REF_BITS 0
 
 // The reference is your board's 5 V rail (78L05 output, at AREF).
 // Measure it with a multimeter (not the USB 5 V) and put the value here.

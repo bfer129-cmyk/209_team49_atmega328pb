@@ -33,12 +33,6 @@ typedef struct PowerData
 
 	uint32_t energy_mWh;
 
-	uint8_t p_negative;   // 1 if the averaged P came out negative
-
-	// Real DC level of each channel minus the 2.5VB reading, 1/10 counts
-	int16_t dc_v_tenths;
-	int16_t dc_i_tenths;
-
 } PowerData;
 
 extern PowerData power_data;
