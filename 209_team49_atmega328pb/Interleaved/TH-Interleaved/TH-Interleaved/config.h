@@ -49,7 +49,7 @@
 // board's 5 V rail, so use the external AREF setting (REFS1:0 = 00).
 // Selecting AVCC would connect the Xplained's own (USB) 5 V to your board's
 // 5 V inside the chip. Never select the internal 1.1 V either.
-#define ADC_REF_BITS 0
+#define ADC_REF_BITS (1<<REFS0)
 
 // ADC channels
 #define CH_V 0   // ADC0 / PC0 = Vmeas

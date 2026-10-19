@@ -79,7 +79,7 @@
 // board's 5 V rail, so use the external AREF setting (REFS1:0 = 00).
 // Selecting AVCC would connect the Xplained's own (USB) 5 V to your board's
 // 5 V inside the chip. Never select the internal 1.1 V either.
-#define ADC_REF_BITS 0
+#define ADC_REF_BITS (1<<REFS0)// REFS1:0 = 01 → AVCC as ADC reference
 
 // The reference is your board's 5 V rail (78L05 output, at AREF).
 // Measure it with a multimeter (not the USB 5 V) and put the value here.
@@ -141,9 +141,9 @@
 // CAL_C: scales the shunt correction c (only used with VSENSE_R4_TO_GND 1).
 //   Set it last, at the heaviest in-spec load, until V matches a multimeter
 //   across the load.
-#define CAL_V 0.927f
-#define CAL_I 1.106f
-#define CAL_C 1.072f
+#define CAL_V 1.007038259f
+#define CAL_I 1.176980901f
+#define CAL_C 0.969f
 #define CAL_I_OFFSET_mA_X10 0UL   // offset off
 #define CAL_I_OFFSET_FULL_mA 100U
 
