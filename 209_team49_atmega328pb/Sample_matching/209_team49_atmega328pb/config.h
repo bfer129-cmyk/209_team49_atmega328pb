@@ -8,8 +8,11 @@
  *   source 14 Vrms +-10 %, 500 Hz +-2 %, MCU clock 2 MHz,
  *   ADC conversion rate <= 10 kHz, UART 9600 8N1, LCD scroll 1 s.
  *
- * Voltage channel now measures V_load (needs the hardware change:
- * R4's bottom moved from GND to the Isensp node, R8 changed 5.6k -> 8.2k).
+ * THT board (Xplained Mini). The voltage channel reports V_load: with R4
+ * still on GND (the board as built) the firmware adds back the shunt
+ * voltage the amp over-subtracts (VSENSE_R4_TO_GND, CAL_C).
+ *
+ * Calibration: see CALIBRATION.md. Display: 13.4U / 0.94A / 1.00W.
  */
 
 #ifndef CONFIG_H_
@@ -19,9 +22,11 @@
 
 #define F_CPU 2000000UL
 
+
 //---- Sampling: 16 samples x 125 us = 2.000 ms = one 500 Hz cycle ----
 
 #define SAMPLES_PER_CHANNEL 16
+#define SAMPLES_SHIFT 4   // log2(SAMPLES_PER_CHANNEL)
 
 // Timer1 prescaler 1 -> 0.5 us per tick
 #define TIMER1_CLOCK_BITS (1 << CS10)
@@ -43,12 +48,6 @@
 
 #define BIAS_SAMPLES 32
 
-// Start-up offset check: expected ~2.1 V -> 2.1 / 5.0 x 1024 = ~430 counts.
-// A value outside this window means the board isn't powered yet, so the
-// offset is measured again until it is. Centre it on your TP_Offset reading.
-#define BIAS_MIN_RAW 330
-#define BIAS_MAX_RAW 530
-
 
 //---- Frequency and timing ----
 
@@ -66,7 +65,8 @@
 // 1 = sqrt(2) x Irms. Exact for the sinusoidal (R/L) test loads; 0.2 %.
 #define IPEAK_FROM_RMS 1
 
-// 1 = V peak = 1.414 x Vrms (clean sine source); 0 = largest sample
+// V peak source, same idea (largest sample read ~5 % high on this board).
+// Always from Vrms when R4 is on GND.
 #define VPEAK_FROM_RMS 1
 
 // LCD scroll: 500 mains cycles = 1 s (0.98-1.02 s across the +-2 % range)
@@ -75,18 +75,22 @@
 
 //---- ADC scaling ----
 
-// ADC reference. On the THT board AREF (Xplained pin 34) is wired to your
-// board's 5 V rail, so use the external AREF setting (REFS1:0 = 00).
-// Selecting AVCC would connect the Xplained's own (USB) 5 V to your board's
-// 5 V inside the chip. Never select the internal 1.1 V either.
-#define ADC_REF_BITS 0
+// ADC reference.
+// (1 << REFS0) = AVCC (the Xplained's own 5 V). This is what worked on the
+//                board, so it is the default.
+// 0            = external AREF. Only if a multimeter shows ~5 V on the
+//                AREF pin while this setting is in use. On the first test
+//                with 0, every reading came out about 2x too high: AREF
+//                wasn't really at 5 V (floating), so the ADC scale was off.
+// Never select the internal 1.1 V.
+#define ADC_REF_BITS (1 << REFS0)
 
-// The reference is your board's 5 V rail (78L05 output, at AREF).
-// Measure it with a multimeter (not the USB 5 V) and put the value here.
+// The reference voltage: with AVCC, the Xplained's 5 V (measure it at the
+// Xplained's 5V pin). With external AREF, the voltage on the AREF pin.
 #define ADC_REF 5.0f
 
 // Datasheet: ADC = Vin x 1024 / Vref
-#define ADC_MAX 1023.0f
+#define ADC_MAX 1024.0f
 
 
 //---- UART: 9600 8N1 ----
@@ -100,11 +104,9 @@
 
 
 //---- Voltage channel (V_load) ----
-// Divider R3/R4 is now referenced to the shunt top (Isensp), so
-// Vsensp - Vsensn = V_load x Rb / (Ra + Rb).
-// The divider's Thevenin resistance R3||R4 = 2.58k sits in series with
-// R10 (5.6k): 8.18k, which matches R8 = 8.2k, so the amp is balanced
-// with gain R7 / R8 = 1.
+// Divider R3/R4 into the difference amp. The divider's Thevenin resistance
+// R3||R4 = 2.58k sits in series with R10 (5.6k): 8.18k, which matches
+// R8 = 8.2k, so the amp is balanced with gain R7 / R8 = 1.
 
 #define Ra 55810.0f   // R3 (measured)
 #define Rb 2700.0f    // R4
@@ -130,22 +132,54 @@
 #define RI_IN 3345.0f // R13 = R17 (measured)
 #define RI_FB 8226.0f // R12 = R18 (measured)
 
-// R5 || R6
+// R5 || R6 (calibrated value, 16 Oct)
 #define Rs 0.553f
 
+// Channel signs: 1 if that amp inverts its signal (neither does on THT)
+#define V_INVERTED 0
+#define I_INVERTED 0
 
-//---- Calibration (see TUNING.md) ----
-// CAL_V, CAL_I: multimeter reading / displayed reading.
-//   Set CAL_V with the load DISCONNECTED (no current, so the shunt
-//   correction is exactly zero), then CAL_I at an in-spec load.
-// CAL_C: scales the shunt correction c (only used with VSENSE_R4_TO_GND 1).
-//   Set it last, at the heaviest in-spec load, until V matches a multimeter
-//   across the load.
-#define CAL_V 0.927f
-#define CAL_I 1.106f
-#define CAL_C 1.072f
-#define CAL_I_OFFSET_mA_X10 0UL   // offset off
-#define CAL_I_OFFSET_FULL_mA 100U
+
+//---- Calibration (see CALIBRATION.md for the full procedure) ----
+// Order: ADC_REF -> DC level -> PHASE_CORR_DEG -> CAL_V (no load)
+//        -> CAL_I / OFFSET_I -> CAL_C (heaviest in-spec load).
+// These are the values calibrated on this board on 16 Oct. After setting
+// PHASE_CORR_DEG, re-check CAL_C (it was tuned with the misalignment in).
+// CAL_V, CAL_I: true reading / displayed reading.
+// CAL_C: scales the shunt correction c (only with VSENSE_R4_TO_GND 1).
+//   If CAL_I changes, rescale it: CAL_C x CAL_I_old / CAL_I_new.
+#define CAL_V 0.957f
+#define CAL_I 0.974f
+#define CAL_C 1.083f
+
+// Reading offsets, added AFTER the gain:  shown = CAL x measured + OFFSET.
+// OFFSET_V in volts (added to Vrms), OFFSET_I in mA (added to Irms).
+// P and Q are scaled by the same factors, so PF and phase stay as measured.
+#define OFFSET_V 0.000f
+#define OFFSET_I 0.0f
+
+// Phase alignment between the V and I channels, in degrees.
+// The two amps don't delay the signal equally, so V and I samples are
+// slightly misaligned and P is wrong (badly at PF 0.6). The firmware
+// rotates P and Q back by this angle.
+// To calibrate: plain RESISTOR load of 20 ohm or more (with R4 on GND a
+// load below c ~ 10 ohm flips V_m), read the UART line
+//   "ph raw: -3.20deg ..."
+// and copy that number here, sign included. Afterwards "th" should read
+// ~0 deg and PF ~1.000 on the resistor.
+// (+ = current appears to lag, - = current appears to lead.)
+#define PHASE_CORR_DEG 0.0f
+
+// DC level of each channel (what counts as "zero" in the samples):
+// 0 = the Offset rail reading + V_DC_TRIM / I_DC_TRIM below
+// 1 = automatic: each cycle's own average (16 samples = exactly one mains
+//     cycle), which also removes the op-amp offsets. Trims are ignored.
+#define DC_REMOVE_AUTO 0
+
+// ADC counts added to the Offset rail reading (1 count = 4.9 mV). Copy
+// them from the UART line "DC vs Offset (counts): V +1.2  I -0.4".
+#define V_DC_TRIM 0.0f
+#define I_DC_TRIM 0.0f
 
 
 //---- Fixed-point scaling ----
@@ -166,6 +200,20 @@
 #define SH_CP_PIN PC3
 #define SH_DS_PIN PC4
 #define SH_ST_PIN PC5
+
+
+//---- Display ----
+
+// Brightness 0-100 %. The digit is switched off early in each 2.5 ms slot
+// (Timer2 Compare B). 100 = always on (no extra interrupt).
+#define DISPLAY_BRIGHTNESS 100
+
+// Unit letter in the 4th digit: 13.4U, 0.94A, 1.00W (segments: bit 0 = a
+// ... bit 6 = g). A 7-segment digit can't draw a real W; 0x2A (b, d, f) is
+// the usual stand-in. Change these if your team prefers other shapes.
+#define SEG_UNIT_V 0x3E   // U
+#define SEG_UNIT_A 0x77   // A
+#define SEG_UNIT_W 0x2A   // P (approximation)
 
 
 //---- Debug ----

@@ -30,7 +30,8 @@ int main(void)
 
 	usart_put_str("Power Monitor Started\r\n");
 
-	display_set_number(0, 2);
+	// "----" until the first 1 s window is ready
+	display_show_dashes();
 
 	while (1)
 	{
