@@ -102,9 +102,13 @@
 #define MAINS_CYCLES_PER_SCROLL 500
 
 // I peak source:
-// 0 = largest sample (measured; up to ~3.5 % FS off in simulation)
-// 1 = sqrt(2) x Irms (0.3 %; exact for the sinusoidal R/L test loads)
+// 0 = largest sample (noise pushes it high: ~19 % high at light load on the
+//     THT board)
+// 1 = sqrt(2) x Irms (exact for the sinusoidal R/L test loads)
 #define IPEAK_FROM_RMS 0
+
+// V peak source, same idea (THT board: largest sample read ~5 % high)
+#define VPEAK_FROM_RMS 0
 
 
 //---- ADC scaling ----
@@ -132,11 +136,11 @@
 //      + input through R21 (8.2k), feedback R12 = R25 = 12k.
 // V_out = 2.5VB - (12k / 8.18k) x (Vvs - Vis)  -> inverted
 
-#define Ra 56000.0f   // R1
-#define Rb 2700.0f    // R6
+#define Ra 55830.0f   // R1
+#define Rb 2698.0f    // R6
 
-#define RV_IN 8176.0f  // R15 + R1||R6
-#define RV_FB 12000.0f // R12
+#define RV_IN 8173.0f  // R15 + R1||R6
+#define RV_FB 11980.0f // R12
 
 #define V_INVERTED 1
 
@@ -144,13 +148,48 @@
 //---- Current channel (U3A) ----
 // V_out = 2.5VB - (R10 / R13) x V_shunt  -> inverted
 
-#define RI_IN 3300.0f  // R13 = R19
-#define RI_FB 12000.0f // R10 = R23
+#define RI_IN 3290.0f  // R13 = R19
+#define RI_FB 11980.0f // R10 = R23
 
 // R8 || R9 = 1 ohm || 1 ohm. Calibrate against a multimeter.
-#define Rs 0.4837f
+#define Rs 0.50f
 
 #define I_INVERTED 1
+
+
+//---- Calibration ----
+// SMT board's OWN values: start at 1.000. The THT board's numbers don't apply
+// (different divider, gains and shunt).
+// CAL_V: multimeter V / displayed V, load DISCONNECTED (or light).
+// CAL_I: multimeter I / displayed I, at an in-spec load (2.5-7.5 VA).
+// (No CAL_C here: the SMT divider already measures V_load directly.)
+// 18 Oct, vs scope at 100.4 ohm and 22.3 ohm: V and I both read ~9 % high.
+#define CAL_V 0.964f
+#define CAL_I 1.0f
+
+
+// Reading offsets, added AFTER the gain:  shown = CAL x measured + OFFSET.
+// OFFSET_V in volts (added to Vrms), OFFSET_I in mA (added to Irms).
+// V peak / I peak follow when VPEAK_FROM_RMS / IPEAK_FROM_RMS = 1. P is
+// scaled by the same factors, so PF and Q stay as measured.
+// Fix the DC level below first: a wrong DC level is the usual real cause of
+// a reading that is off by a fixed amount.
+// OFFSET_I from the same two points (unverified: check with a 3rd load).
+#define OFFSET_V 0.000f
+#define OFFSET_I 5.0f
+
+
+//---- DC level of each channel (what counts as "zero" in the samples) ----
+// 0 = the 2.5VB rail reading (ADC6) + V_DC_TRIM / I_DC_TRIM below
+// 1 = automatic: each cycle's own average (16 samples = exactly one mains
+//     cycle), which also removes the op-amp offsets. Trims are ignored.
+#define DC_REMOVE_AUTO 0
+
+// ADC counts added to the 2.5VB reading for each channel (1 count = 4.9 mV).
+// Copy the "DC" line from the UART report: it prints how far each channel's
+// real DC level sits from 2.5VB. Fractions are fine (e.g. 1.5f).
+#define V_DC_TRIM 0.0f
+#define I_DC_TRIM 0.0f
 
 
 //---- Fixed-point scaling ----
@@ -189,6 +228,11 @@
 #define SH_OE_PORT PORTD
 #define SH_OE_DDR DDRD
 #define SH_OE_PIN PD3
+
+// Display brightness, 0-100 %. PD3 (OE) is also OC2B, so Timer2 drives OE
+// with hardware PWM: no extra CPU time. Change at run time with
+// display_set_brightness(). 100 = as bright as before (~99 %).
+#define DISPLAY_BRIGHTNESS 30
 
 
 //---- Debug ----
