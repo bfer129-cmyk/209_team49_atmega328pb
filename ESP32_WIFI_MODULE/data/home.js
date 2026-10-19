@@ -119,6 +119,18 @@ document.querySelectorAll('a[data-nav]').forEach(a => {
   if (location.search) a.setAttribute('href', a.getAttribute('href') + location.search);
 });
 
+// Smooth page change: fade this page out, then go to the next one
+document.querySelectorAll('a[data-nav]').forEach(a => {
+  a.addEventListener('click', (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;   // new-tab clicks work as normal
+    e.preventDefault();
+    document.body.classList.add('leaving');
+    setTimeout(() => { location.href = a.href; }, 200);
+  });
+});
+// Coming back with the browser's Back button: make sure the page is visible again
+window.addEventListener('pageshow', () => document.body.classList.remove('leaving'));
+
 // Value of a list at a finger / mouse position (for tap-to-read)
 function trackPointer(canvas, onMove) {
   const at = (e) => onMove(e.clientX - canvas.getBoundingClientRect().left);

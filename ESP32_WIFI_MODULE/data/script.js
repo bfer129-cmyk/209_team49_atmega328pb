@@ -38,17 +38,6 @@ function fakeData() {
   };
 }
 
-function fakeHistory() {
-  const p = [], v = [], i = [];
-  for (let k = 0; k < 720; k++) {                          // 60 min of 5 s samples
-    if (k > 400 && k < 440) { p.push(null); v.push(null); i.push(null); continue; } // "unplugged"
-    p.push(+(2.3 + 0.8 * Math.sin(k / 40) + 0.15 * Math.sin(k / 3)).toFixed(2));
-    v.push(+(11.3 + 0.4 * Math.sin(k / 55)).toFixed(2));
-    i.push(Math.round(300 + 50 * Math.sin(k / 40)));
-  }
-  return { every: 5, p, v, i };
-}
-
 // Status pill in the top bar: Live (green) / Offline (red) / Demo
 function setStatus(state) {
   const pill = document.getElementById('status');
@@ -77,10 +66,6 @@ async function update() {
     if (pv) { waves.v.target = pv.num; waves.v.unit = pv.unit || 'V'; }
     const pc = split(d.pC);
     if (pc) { waves.i.target = pc.num; waves.i.unit = pc.unit || 'A'; }
-
-    // Remember units for the history graph
-    const u = { p: split(d.rP), v: split(d.rV), i: split(d.rC) };
-    for (const k in u) if (u[k] && u[k].unit) hist.units[k] = u[k].unit;
 
     // Phase angle: current lags voltage by th degrees
     const th = split(d.th);
@@ -343,167 +328,6 @@ function drawHelix(now) {
   c.addEventListener('pointerleave', () => { helix.mouse = null; });
 })();
 
-// =====================================================================
-//  History graph (data is saved on the ESP32, so you see what happened
-//  even while nobody had the page open)
-// =====================================================================
-const hist = {
-  canvas: document.getElementById('histChart'),
-  data: null,                  // { every: 5, p: [...], v: [...], i: [...] }
-  what: 'p',                   // 'p' power, 'v' voltage, 'i' current
-  minutes: 60,
-  units: { p: 'W', v: 'V', i: 'mA' },
-  colors: { p: '#1e40af', v: '#1d4ed8', i: '#eab308' },
-  hover: null,                 // x position of your finger / cursor
-};
-
-async function loadHistory() {
-  try {
-    hist.data = DEMO ? fakeHistory() : await (await fetch('/history', { cache: 'no-store' })).json();
-    drawHistory();
-  } catch (e) {
-    document.getElementById('histNote').textContent = 'Could not load history';
-  }
-}
-
-function fmtAgo(sec) {
-  if (sec < 60) return Math.round(sec) + ' s ago';
-  return (sec / 60).toFixed(sec < 600 ? 1 : 0) + ' min ago';
-}
-
-function drawHistory() {
-  const c = hist.canvas;
-  const ctx = c.getContext('2d');
-  const dpr = window.devicePixelRatio || 1;
-  const w = c.clientWidth, h = c.clientHeight;
-  if (c.width !== w * dpr || c.height !== h * dpr) { c.width = w * dpr; c.height = h * dpr; }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, w, h);
-  const note = document.getElementById('histNote');
-  if (!hist.data) return;
-
-  const every = hist.data.every;
-  const all = hist.data[hist.what];
-  const n = Math.min(all.length, Math.round(hist.minutes * 60 / every));
-  const pts = all.slice(all.length - n);              // newest is last
-  const slots = Math.round(hist.minutes * 60 / every); // full width = chosen time range
-  const unit = hist.units[hist.what];
-  const color = hist.colors[hist.what];
-
-  const nums = pts.filter(v => v !== null);
-  if (!nums.length) {
-    note.textContent = 'No readings saved yet - history fills up over time (one sample every ' + every + ' s)';
-    return;
-  }
-  note.textContent = 'Saved on the ESP32 · one sample every ' + every + ' s · ' +
-                     Math.round(pts.length * every / 60) + ' min recorded so far';
-
-  // Axes
-  const L = 52, R = 10, T = 10, B = 24;               // margins
-  let lo = Math.min(...nums), hi = Math.max(...nums);
-  if (hi - lo < 1e-6) { hi += 1; lo -= 1; }
-  const pad = (hi - lo) * 0.15; hi += pad; lo -= pad;
-  const xOf = (k) => L + ((slots - pts.length + k) / (slots - 1)) * (w - L - R);
-  const yOf = (v) => T + (1 - (v - lo) / (hi - lo)) * (h - T - B);
-
-  // Grid + labels
-  ctx.font = '11px -apple-system, sans-serif';
-  ctx.fillStyle = '#8a8a99';
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.07)';
-  ctx.lineWidth = 1;
-  ctx.textAlign = 'right';
-  for (let g = 0; g <= 3; g++) {
-    const v = lo + (hi - lo) * g / 3, y = yOf(v);
-    ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(w - R, y); ctx.stroke();
-    ctx.fillText(v.toFixed(Math.abs(hi) >= 100 ? 0 : 2) + unit, L - 6, y + 4);
-  }
-  ctx.textAlign = 'center';
-  [[0, '-' + hist.minutes + ' min'], [0.5, '-' + hist.minutes / 2 + ' min'], [1, 'now']].forEach(([f, t]) => {
-    ctx.fillText(t, L + f * (w - L - R), h - 6);
-  });
-
-  // Line (breaks where there was no data), with a soft fill underneath
-  const grad = ctx.createLinearGradient(0, T, 0, h - B);
-  grad.addColorStop(0, color + '33');
-  grad.addColorStop(1, color + '00');
-  let run = [];
-  const flush = () => {
-    if (run.length > 1) {
-      ctx.beginPath();
-      ctx.moveTo(run[0][0], h - B);
-      run.forEach(([x, y]) => ctx.lineTo(x, y));
-      ctx.lineTo(run[run.length - 1][0], h - B);
-      ctx.fillStyle = grad; ctx.fill();
-      ctx.beginPath();
-      run.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-      ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
-    } else if (run.length === 1) {
-      ctx.beginPath(); ctx.arc(run[0][0], run[0][1], 2, 0, Math.PI * 2);
-      ctx.fillStyle = color; ctx.fill();
-    }
-    run = [];
-  };
-  pts.forEach((v, k) => (v === null ? flush() : run.push([xOf(k), yOf(v)])));
-  flush();
-
-  // Hover / touch: show the value at that moment
-  if (hist.hover !== null) {
-    let best = -1, bestD = 1e9;
-    pts.forEach((v, k) => {
-      if (v === null) return;
-      const d = Math.abs(xOf(k) - hist.hover);
-      if (d < bestD) { bestD = d; best = k; }
-    });
-    if (best >= 0 && bestD < 30) {
-      const x = xOf(best), y = yOf(pts[best]);
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
-      ctx.setLineDash([3, 3]);
-      ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, h - B); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2);
-      ctx.fillStyle = color; ctx.fill();
-      const label = pts[best].toFixed(2) + unit + ' · ' + fmtAgo((pts.length - 1 - best) * every);
-      ctx.font = '600 12px -apple-system, sans-serif';
-      const tw = ctx.measureText(label).width + 14;
-      const bx = Math.min(Math.max(x - tw / 2, L), w - R - tw);
-      ctx.fillStyle = '#16161d';
-      ctx.beginPath(); ctx.roundRect(bx, T, tw, 22, 6); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
-      ctx.fillText(label, bx + tw / 2, T + 15);
-    }
-  }
-}
-
-// Buttons: Power / Voltage / Current and 10 / 30 / 60 min
-function setupTabs(id, onPick) {
-  const box = document.getElementById(id);
-  box.addEventListener('click', (e) => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    box.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
-    onPick(b);
-    drawHistory();
-  });
-}
-setupTabs('histWhat', (b) => { hist.what = b.dataset.k; });
-setupTabs('histRange', (b) => { hist.minutes = Number(b.dataset.m); });
-
-hist.canvas.addEventListener('pointerdown', (e) => {   // tap on a phone
-  hist.hover = e.clientX - hist.canvas.getBoundingClientRect().left;
-  drawHistory();
-});
-hist.canvas.addEventListener('pointermove', (e) => {
-  hist.hover = e.clientX - hist.canvas.getBoundingClientRect().left;
-  drawHistory();
-});
-hist.canvas.addEventListener('pointerleave', (e) => {
-  if (e.pointerType === 'mouse') { hist.hover = null; drawHistory(); }   // on a phone the value stays until you tap elsewhere
-});
-window.addEventListener('resize', drawHistory);
-
-loadHistory();
-setInterval(loadHistory, 5000);   // new sample every 5 s
-
 // ---------- Animation loop (about 60 times a second) ----------
 function animate(ms) {
   const time = ms / 1000;
@@ -513,12 +337,11 @@ function animate(ms) {
   requestAnimationFrame(animate);
 }
 
-// ---------- Phone tab bar: Live / Power / History ----------
+// ---------- Phone tab bar: Live / Power ----------
 function showView(name) {
   document.querySelectorAll('.card[data-view]').forEach(c => c.classList.toggle('show', c.dataset.view === name));
   document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.go === name));
   window.scrollTo(0, 0);
-  requestAnimationFrame(drawHistory);   // redraw the graph now that it's visible
 }
 document.querySelector('.tabbar').addEventListener('click', (e) => {
   const b = e.target.closest('button');

@@ -294,3 +294,31 @@ h2 {
   .tabbar button[data-go="power"] svg { fill: currentColor; stroke: none; }
   .tabbar button.on { background: #1e40af; color: #fff; }
 }
+
+/* =====================================================================
+   Smooth page changes
+   - new page: top bar fades in, boxes rise in one after another
+   - leaving a page: everything fades out quickly before the next page loads
+   ===================================================================== */
+html { background: var(--page); }        /* no white flash between pages */
+
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes riseIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to   { opacity: 1; transform: none; }
+}
+.topbar { animation: fadeIn 0.35s ease-out both; }
+.layout > * { animation: riseIn 0.5s cubic-bezier(0.2, 0.75, 0.25, 1) both; }
+.layout > :nth-child(1) { animation-delay: 0.04s; }
+.layout > :nth-child(2) { animation-delay: 0.10s; }
+.layout > :nth-child(3) { animation-delay: 0.16s; }
+.layout > :nth-child(4) { animation-delay: 0.22s; }
+.layout > :nth-child(5) { animation-delay: 0.28s; }
+
+body { transition: opacity 0.2s ease-in; }
+body.leaving { opacity: 0; }
+
+/* People who turn off animations in their phone settings get none */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
