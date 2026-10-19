@@ -152,7 +152,7 @@
 #define RI_FB 11980.0f // R10 = R23
 
 // R8 || R9 = 1 ohm || 1 ohm. Calibrate against a multimeter.
-#define Rs 0.525f
+#define Rs 0.50f
 
 #define I_INVERTED 1
 
@@ -165,7 +165,8 @@
 // (No CAL_C here: the SMT divider already measures V_load directly.)
 // 18 Oct, vs scope at 100.4 ohm and 22.3 ohm: V and I both read ~9 % high.
 #define CAL_V 0.964f
-#define CAL_I 0.976f
+#define CAL_I 1.0f
+
 
 // Reading offsets, added AFTER the gain:  shown = CAL x measured + OFFSET.
 // OFFSET_V in volts (added to Vrms), OFFSET_I in mA (added to Irms).
