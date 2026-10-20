@@ -187,7 +187,7 @@
 //   CAL_I, OFFSET_I from two loads (see CALIBRATION.md)
 // Your 18 Oct values (30 % brightness, Rs 0.525, AVCC): matched the scope
 // to ~0.5 % on V and I. Recheck after setting PHASE_CORR_DEG (P only).
-#define CAL_V 0.97f
+#define CAL_V 0.971f
 #define CAL_I 1.03f
 
 // Reading offsets, added AFTER the gain:  shown = CAL x measured + OFFSET.
@@ -197,7 +197,7 @@
 // Fix the DC level below first: a wrong DC level is the usual real cause of
 // a reading that is off by a fixed amount.
 #define OFFSET_V 0.000f
-#define OFFSET_I 5.0f
+#define OFFSET_I 0.0f
 
 // Phase alignment between the V and I channels, in degrees.
 // The two amplifiers don't delay the signal equally (e.g. C9 across R12 in
