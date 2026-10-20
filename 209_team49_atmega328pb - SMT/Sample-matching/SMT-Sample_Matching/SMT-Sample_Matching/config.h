@@ -142,11 +142,13 @@
 #define TX_BUFFER_SIZE 128
 
 // UART report format.
-// 0 = the website format: rV, pV, rC, pC, rP, aP, qP, PF, th ("deg lag"),
-//     fq, En, then a blank line ("P < 0 ..." only if that ever happens).
+// 0 = the website format: rV, pV, rC, pC, rP, th ("deg lag"), fq, then a
+//     blank line ("P < 0 ..." only if that ever happens).
 //     Start-up: "Power Monitor Started", "2.5VB rail: ..." (+ warnings).
-// 1 = the same 11 lines, then "dp", the "DC vs 2.5VB" line and the
-//     "ph raw" line (for calibration), and th says "lag" or "lead".
+// 1 = all lines: rV, pV, rC, pC, rP, aP, qP, PF, th, fq, En, then "dp", the
+//     "DC vs 2.5VB" line and the "ph raw" line (for calibration), and th
+//     says "lag" or "lead".
+// Note: the spec asks for energy on the UART, and En is only sent with 1.
 //     Turn on while calibrating; turn off for the website / demo.
 #define UART_EXTRA 0
 
@@ -186,8 +188,8 @@
 //   CAL_I, OFFSET_I from two loads (see CALIBRATION.md)
 // Your 18 Oct values (30 % brightness, Rs 0.525, AVCC): matched the scope
 // to ~0.5 % on V and I. Recheck after setting PHASE_CORR_DEG (P only).
-#define CAL_V 0.964f
-#define CAL_I 0.976f
+#define CAL_V 1.000f
+#define CAL_I 1.000f
 
 // Reading offsets, added AFTER the gain:  shown = CAL x measured + OFFSET.
 // OFFSET_V in volts (added to Vrms), OFFSET_I in mA (added to Irms).

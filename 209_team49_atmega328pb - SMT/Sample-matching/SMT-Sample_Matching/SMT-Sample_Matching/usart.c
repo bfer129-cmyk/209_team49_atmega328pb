@@ -1166,6 +1166,8 @@ void send_power_data_simple(void)
 	"rP"
 	);
 
+#if UART_EXTRA
+	// aP, qP, PF: UART_EXTRA 1 only
 	usart_transmit_power_unit(
 	power_data.apparent_power_cW,
 	"VA",
@@ -1182,6 +1184,7 @@ void send_power_data_simple(void)
 	power_data.power_factor_milli,
 	"PF"
 	);
+#endif
 
 	usart_transmit_theta(
 	power_data.theta_millideg,
@@ -1193,10 +1196,13 @@ void send_power_data_simple(void)
 	"fq"
 	);
 
+#if UART_EXTRA
+	// En: UART_EXTRA 1 only
 	usart_transmit_energy(
 	power_data.energy_mWh,
 	"En"
 	);
+#endif
 
 #if UART_EXTRA
 	// ---- Extra lines (config.h UART_EXTRA 1 only): dp, DC levels, ph raw.
