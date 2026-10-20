@@ -69,10 +69,10 @@ int main(void)
 		}
 	}
 
-	display_set_number(
-		0,
-		2
-	);
+	// "----" until the first real measurement arrives
+	display_show_dashes();
+
+	uint8_t have_result = 0;
 
 	uint8_t seconds_without_report = 0;
 
@@ -85,6 +85,14 @@ int main(void)
 			send_power_data_simple();
 
 			power_result_ready = 0;
+
+			// First result: show it straight away instead of the dashes
+			if (!have_result)
+			{
+				have_result = 1;
+
+				display_next_value();
+			}
 
 			seconds_without_report = 0;
 		}
@@ -102,9 +110,13 @@ int main(void)
 			}
 		}
 
-		if (scroll_due)
+		if (scroll_due && have_result)
 		{
 			display_next_value();
+		}
+
+		if (scroll_due)
+		{
 
 			// No report for 3 s: almost every V/I pair is being dropped
 			// because samples were missed. Say so instead of staying silent.
@@ -113,6 +125,11 @@ int main(void)
 			if (seconds_without_report >= 3)
 			{
 				seconds_without_report = 0;
+
+				// Old numbers would look valid: show "----" instead
+				display_show_dashes();
+
+				have_result = 0;
 
 				uint16_t dropped;
 

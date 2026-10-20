@@ -3,6 +3,7 @@
 #include <util/atomic.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <math.h>
 
 #include "usart.h"
 #include "adc.h"
@@ -34,6 +35,30 @@ static int32_t i_raw_total = 0;
 static int64_t v_sq_sum = 0;
 static int64_t i_sq_sum = 0;
 static int64_t p_sum = 0;
+
+// Quadrature sum: v[k] x i[k + N/4]. The N samples span exactly one cycle,
+// so i[k + N/4] is the current a quarter cycle (90 deg) later. For
+// i = I cos(wt - theta): mean(v[k] x i[k + N/4]) = Vrms Irms sin(theta) = Q,
+// with its sign (+ = current lags). Used for lead/lag and phase correction.
+static int64_t q_sum = 0;
+
+#if (SAMPLES_PER_CHANNEL % 4) != 0
+#error "SAMPLES_PER_CHANNEL must be a multiple of 4 (quarter-cycle shift for Q)"
+#endif
+
+#define QUARTER_SHIFT (SAMPLES_PER_CHANNEL / 4)
+
+// Phase correction (config.h PHASE_CORR_DEG), worked out once at start-up
+static float phase_cos = 1.0f;
+static float phase_sin = 0.0f;
+
+#define RAD_TO_DEG 57.2957795f
+
+// Round a float to the nearest integer (avoids relying on lroundf)
+static int32_t round_f(float x)
+{
+	return (int32_t)((x >= 0.0f) ? (x + 0.5f) : (x - 0.5f));
+}
 
 static int32_t phase_sum_millideg = 0;
 
@@ -102,6 +127,13 @@ void compute_constants(void)
 	A_SCALE +
 	0.5f
 	);
+
+	// Rotation that undoes the V/I channel misalignment
+	phase_cos =
+	cosf(PHASE_CORR_DEG / RAD_TO_DEG);
+
+	phase_sin =
+	sinf(PHASE_CORR_DEG / RAD_TO_DEG);
 }
 
 
@@ -416,6 +448,13 @@ void process_adc_samples(void)
 
 	int32_t p_block = 0;
 
+	int32_t q_block = 0;
+
+	// Converted samples of this cycle (real signs), for the Q sum
+	int16_t v_conv[SAMPLES_PER_CHANNEL];
+
+	int16_t i_conv[SAMPLES_PER_CHANNEL];
+
 	// Raw totals of this cycle: 16 samples span exactly one mains cycle,
 	// so total / 16 is the channel's real DC level.
 	int32_t v_raw_sum = 0;
@@ -511,6 +550,11 @@ void process_adc_samples(void)
 		-i_mA;
 #endif
 
+		v_conv[i] =
+		v_cV;
+
+		i_conv[i] =
+		i_mA;
 
 		uint16_t av =
 		(v_cV >= 0)
@@ -551,6 +595,19 @@ void process_adc_samples(void)
 		i_mA;
 	}
 
+	// Q: each V sample times the I sample a quarter cycle later. The 16
+	// samples cover exactly one cycle, so the index wraps around.
+	for (
+	uint8_t k = 0;
+	k < SAMPLES_PER_CHANNEL;
+	k++
+	)
+	{
+		q_block +=
+		(int32_t)v_conv[k] *
+		i_conv[(k + QUARTER_SHIFT) % SAMPLES_PER_CHANNEL];
+	}
+
 	v_sq_sum +=
 	v_sq_block;
 
@@ -559,6 +616,9 @@ void process_adc_samples(void)
 
 	p_sum +=
 	p_block;
+
+	q_sum +=
+	q_block;
 
 	if (v_peak_cycle > v_peak_max)
 	{
@@ -668,52 +728,64 @@ void average_and_store(void)
 
 	i_raw_total = 0;
 
-	int64_t p_mean =
-	p_sum /
-	(int64_t)n;
+	// Mean P and Q in cV x mA (= 10 uW)
+	float p_m =
+	(float)p_sum /
+	(float)n;
 
-	uint32_t p_raw;
+	float q_m =
+	(float)q_sum /
+	(float)n;
+
+	// Phase BEFORE correction: on a plain resistor this is the channel
+	// misalignment, i.e. the value for PHASE_CORR_DEG
+	power_data.phase_raw_cdeg =
+	(int16_t)round_f(
+	atan2f(q_m, p_m) *
+	RAD_TO_DEG *
+	100.0f
+	);
+
+	// Undo the misalignment: rotate (P, Q) back by PHASE_CORR_DEG
+	float p_c =
+	p_m * phase_cos +
+	q_m * phase_sin;
+
+	float q_c =
+	q_m * phase_cos -
+	p_m * phase_sin;
 
 	// P should never be negative on a passive load: if it is, the current
-	// (or voltage) sense polarity is the other way round.
+	// (or voltage) sense polarity is the other way round. Flip both.
 	power_data.p_negative =
-	(p_mean < 0);
+	(p_c < 0.0f);
 
-	if (p_mean < 0)
+	if (p_c < 0.0f)
 	{
-		p_raw =
-		(uint32_t)(
-		-p_mean
-		);
-	}
-	else
-	{
-		p_raw =
-		(uint32_t)p_mean;
+		p_c = -p_c;
+
+		q_c = -q_c;
 	}
 
-	// Scale P by the same factors the offsets gave V and I, so that
-	// PF = P / S (and Q) stay as measured. (With both offsets 0 the
-	// compiler drops this.)
+	// Scale P and Q by the same factors the offsets gave V and I, so that
+	// PF and phase stay as measured
 	if (
 	((OFFSET_V_CV != 0) || (OFFSET_I_MA != 0)) &&
 	(v_rms_meas > 0) &&
 	(i_rms_meas > 0)
 	)
 	{
-		p_raw =
-		(uint32_t)(
-		(
-		(uint64_t)p_raw *
-		v_rms_cV *
-		i_rms_mA
-		) /
-		(
-		(uint64_t)v_rms_meas *
-		i_rms_meas
-		)
-		);
+		float k =
+		((float)v_rms_cV * (float)i_rms_mA) /
+		((float)v_rms_meas * (float)i_rms_meas);
+
+		p_c *= k;
+
+		q_c *= k;
 	}
+
+	uint32_t p_raw =
+	(uint32_t)(p_c + 0.5f);
 
 	uint32_t s_raw =
 	(uint32_t)v_rms_cV *
@@ -764,19 +836,23 @@ void average_and_store(void)
 		1000;
 	}
 
-	// Q = sqrt(S^2 - P^2) in cW: fits in uint32, much faster than 64-bit
-	uint16_t q_cW = 0;
+	// Q from the quadrature sum: magnitude in cW, sign = lead / lag
+	uint16_t q_cW =
+	(uint16_t)(
+	(fabsf(q_c) + 500.0f) /
+	1000.0f
+	);
 
-	if (s_cW > p_cW)
-	{
-		q_cW =
-		isqrt32(
-		(uint32_t)s_cW * s_cW -
-		(uint32_t)p_cW * p_cW
-		);
-	}
-
+	// Phase after correction, signed (+ = current lags)
 	int32_t theta_millideg =
+	(int32_t)round_f(
+	atan2f(q_c, p_c) *
+	RAD_TO_DEG *
+	1000.0f
+	);
+
+	// Zero-crossing phase (unsigned, before correction), for comparison
+	power_data.zc_theta_millideg =
 	phase_sum_millideg /
 	(int32_t)cycle_count;
 
@@ -932,6 +1008,8 @@ void average_and_store(void)
 
 	p_sum = 0;
 
+	q_sum = 0;
+
 	phase_sum_millideg = 0;
 
 	v_peak_max = 0;
@@ -1024,6 +1102,41 @@ static void usart_transmit_tenths(int16_t tenths)
 }
 
 
+//---- Transmit signed hundredths as -x.xx ----
+static void usart_transmit_centi(int32_t centi)
+{
+	char buffer[12];
+
+	uint32_t magnitude;
+
+	if (centi < 0)
+	{
+		usart_transmit_byte('-');
+
+		magnitude = (uint32_t)(-centi);
+	}
+	else
+	{
+		magnitude = (uint32_t)centi;
+	}
+
+	ultoa(magnitude / 100UL, buffer, 10);
+	usart_transmit_array(buffer);
+
+	usart_transmit_byte('.');
+
+	uint8_t frac = (uint8_t)(magnitude % 100UL);
+
+	if (frac < 10)
+	{
+		usart_transmit_byte('0');
+	}
+
+	utoa(frac, buffer, 10);
+	usart_transmit_array(buffer);
+}
+
+
 //---- Transmit complete power report ----
 void send_power_data_simple(void)
 {
@@ -1085,6 +1198,10 @@ void send_power_data_simple(void)
 	"En"
 	);
 
+#if UART_EXTRA
+	// ---- Extra lines (config.h UART_EXTRA 1 only): dp, DC levels, ph raw.
+	// With UART_EXTRA 0 the report is just the 11 lines above.
+
 	// V/I pairs thrown away since the last report because a sample was
 	// missed. Should be 0; if not, check the build is optimised (-Os/-O1).
 	uint16_t dropped;
@@ -1116,6 +1233,19 @@ void send_power_data_simple(void)
 	usart_transmit_array(" I ");
 	usart_transmit_tenths((int16_t)((I_DC_TRIM_XN * 10L + ((I_DC_TRIM_XN >= 0) ? 8 : -8)) / SAMPLES_PER_CHANNEL));
 	usart_transmit_array(")\r\n");
+#endif
+
+	// Phase calibration line. "ph raw" = V/I phase BEFORE correction
+	// (signed, + = current lags). On a plain resistor, copy it into
+	// PHASE_CORR_DEG. "zc" = the zero-crossing phase (unsigned) as a cross
+	// check; "corr" = the correction in use.
+	usart_transmit_array("ph raw: ");
+	usart_transmit_centi(power_data.phase_raw_cdeg);
+	usart_transmit_array("deg  zc: ");
+	usart_transmit_centi(power_data.zc_theta_millideg / 10L);
+	usart_transmit_array("deg  corr: ");
+	usart_transmit_centi((int32_t)round_f(PHASE_CORR_DEG * 100.0f));
+	usart_transmit_array("deg\r\n");
 #endif
 
 	if (power_data.p_negative)
@@ -1403,8 +1533,16 @@ char *label
 	": "
 	);
 
+	// + = current lags, - = current leads
+	uint8_t lead =
+	(theta_millideg < 0);
+
 	uint32_t magnitude =
-	(uint32_t)theta_millideg;
+	(uint32_t)(
+	lead ?
+	-theta_millideg :
+	theta_millideg
+	);
 
 	ultoa(
 	magnitude / 1000UL,
@@ -1450,9 +1588,20 @@ char *label
 	buffer
 	);
 
+#if UART_EXTRA
+	usart_transmit_array(
+	lead ?
+	"deg lead\r\n" :
+	"deg lag\r\n"
+	);
+#else
+	// Website format: always "deg lag" (as before), magnitude only
+	(void)lead;
+
 	usart_transmit_array(
 	"deg lag\r\n"
 	);
+#endif
 }
 
 
