@@ -129,6 +129,15 @@
 
 #define TX_BUFFER_SIZE 128
 
+// UART report format.
+// 0 = exactly the original format the website reads, nothing else:
+//       rV, pV, rC, pC, rP, aP, qP, PF, th, fq, En, then a blank line
+//     (only "Power Monitor Started" at power-up)
+// 1 = the same 11 lines, then extra lines for calibration and debugging
+//     (dp, DC levels, ph raw) and start-up / warning messages.
+//     Turn on while calibrating; turn off for the website / demo.
+#define UART_EXTRA 0
+
 
 //---- Voltage channel (U2B) ----
 // Divider R1 / R6 from Vac to Vis gives Vvs - Vis = V_load x R6 / (R1 + R6).
@@ -177,6 +186,17 @@
 // OFFSET_I from the same two points (unverified: check with a 3rd load).
 #define OFFSET_V 0.000f
 #define OFFSET_I 5.0f
+
+// Phase alignment between the V and I channels, in degrees.
+// The two amplifiers don't delay the signal equally (e.g. C9 across R12 in
+// the V amp), so V and I samples are misaligned and P is wrong, badly so at
+// PF 0.6. The firmware rotates P and Q back by this angle.
+// To calibrate: connect a plain RESISTOR load, read the UART line
+//   "ph raw: -14.10deg ..."
+// and copy that number here (sign included). After rebuilding, "th" should
+// read ~0 deg and PF ~1.000 on the resistor.
+// (+ = current appears to lag, - = current appears to lead.)
+#define PHASE_CORR_DEG 0.0f
 
 
 //---- DC level of each channel (what counts as "zero" in the samples) ----

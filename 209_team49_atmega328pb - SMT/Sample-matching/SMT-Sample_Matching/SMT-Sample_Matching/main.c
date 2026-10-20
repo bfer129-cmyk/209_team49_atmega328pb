@@ -69,7 +69,39 @@ int main(void)
 
 		if (scroll_due)
 		{
-			display_next_value();
+
+			// No report for 3 s: almost every V/I pair is being dropped
+			// because samples were missed. Say so instead of staying silent.
+			seconds_without_report++;
+
+			if (seconds_without_report >= 3)
+			{
+				seconds_without_report = 0;
+
+				// Old numbers would look valid: show "----" instead
+				display_show_dashes();
+
+				have_result = 0;
+
+				uint16_t dropped;
+
+				ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+				{
+					dropped = pairs_dropped;
+				}
+
+				char buffer[8];
+
+				utoa(dropped, buffer, 10);
+
+				usart_transmit_array("No report yet: ");
+				usart_transmit_array(buffer);
+				usart_transmit_array(
+					" V/I pairs dropped (samples missed)."
+					" Check the build is optimised (-Os).\r\n"
+				);
+#endif
+			}
 		}
 	}
 

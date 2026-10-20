@@ -865,6 +865,8 @@ void send_power_data_simple(void)
 	"rP"
 	);
 
+#if UART_EXTRA
+	// aP, qP, PF: UART_EXTRA 1 only
 	usart_transmit_power_unit(
 	power_data.apparent_power_cW,
 	"VA",
@@ -881,6 +883,7 @@ void send_power_data_simple(void)
 	power_data.power_factor_milli,
 	"PF"
 	);
+#endif
 
 	usart_transmit_theta(
 	power_data.theta_millideg,
@@ -892,10 +895,75 @@ void send_power_data_simple(void)
 	"fq"
 	);
 
+#if UART_EXTRA
+	// En: UART_EXTRA 1 only
 	usart_transmit_energy(
 	power_data.energy_mWh,
 	"En"
 	);
+#endif
+
+#if UART_EXTRA
+	// ---- Extra lines (config.h UART_EXTRA 1 only): dp, DC levels, ph raw.
+	// With UART_EXTRA 0 the report is just the 11 lines above.
+
+#if UART_EXTRA
+	// ---- Extra lines (config.h UART_EXTRA 1): for calibration/debugging.
+	// With UART_EXTRA 0 the report is exactly the original 11 lines.
+
+	// V/I pairs thrown away since the last report because a sample was
+	// missed. Should be 0; if not, check the build is optimised (-Os/-O1).
+	uint16_t dropped;
+
+	ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+	{
+		dropped =
+		pairs_dropped;
+
+		pairs_dropped = 0;
+	}
+
+	usart_transmit_count(
+	dropped,
+	"dp"
+	);
+
+	// Real DC level of each channel vs the 2.5VB reading, in ADC counts.
+	// With DC_REMOVE_AUTO 0, set V_DC_TRIM / I_DC_TRIM to these values.
+	usart_transmit_array("DC vs 2.5VB (counts): V ");
+	usart_transmit_tenths(power_data.dc_v_tenths);
+	usart_transmit_array("  I ");
+	usart_transmit_tenths(power_data.dc_i_tenths);
+#if DC_REMOVE_AUTO
+	usart_transmit_array("  (auto: removed)\r\n");
+#else
+	usart_transmit_array("  (trims in use: V ");
+	usart_transmit_tenths((int16_t)((V_DC_TRIM_XN * 10L + ((V_DC_TRIM_XN >= 0) ? 8 : -8)) / SAMPLES_PER_CHANNEL));
+	usart_transmit_array(" I ");
+	usart_transmit_tenths((int16_t)((I_DC_TRIM_XN * 10L + ((I_DC_TRIM_XN >= 0) ? 8 : -8)) / SAMPLES_PER_CHANNEL));
+	usart_transmit_array(")\r\n");
+#endif
+
+	// Phase calibration line. "ph raw" = V/I phase BEFORE correction
+	// (signed, + = current lags). On a plain resistor, copy it into
+	// PHASE_CORR_DEG. "zc" = the zero-crossing phase (unsigned) as a cross
+	// check; "corr" = the correction in use.
+	usart_transmit_array("ph raw: ");
+	usart_transmit_centi(power_data.phase_raw_cdeg);
+	usart_transmit_array("deg  zc: ");
+	usart_transmit_centi(power_data.zc_theta_millideg / 10L);
+	usart_transmit_array("deg  corr: ");
+	usart_transmit_centi((int32_t)round_f(PHASE_CORR_DEG * 100.0f));
+	usart_transmit_array("deg\r\n");
+#endif
+
+	if (power_data.p_negative)
+	{
+		usart_transmit_array(
+		"P < 0 (shown as positive): check V_INVERTED / I_INVERTED\r\n"
+		);
+	}
+#endif
 
 	usart_transmit_array(
 	"\r\n"
@@ -1222,9 +1290,20 @@ char *label
 	buffer
 	);
 
+#if UART_EXTRA
+	usart_transmit_array(
+	lead ?
+	"deg lead\r\n" :
+	"deg lag\r\n"
+	);
+#else
+	// Website format: always "deg lag" (as before), magnitude only
+	(void)lead;
+
 	usart_transmit_array(
 	"deg lag\r\n"
 	);
+#endif
 }
 
 
