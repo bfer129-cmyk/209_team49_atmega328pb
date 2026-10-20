@@ -9,13 +9,23 @@ DNSServer dns;
 
 String latest = "waiting...";   // latest raw message from the ATmega
 String buf = "";                // collects characters until a message is complete
+unsigned long lastDataMs = 0;   // when the last message arrived
 
 // Values from the ATmega
 String rV = "--", pV = "--", rC = "--", pC = "--", rP = "--", fq = "--", th = "--";
 
+// ---------- History: saved on the ESP32, so it records even when nobody is watching ----------
+const int HIST_SIZE = 720;                  // 720 samples...
+const unsigned long HIST_EVERY_MS = 5000;   // ...one every 5 s = the last 60 minutes
+float histP[HIST_SIZE], histV[HIST_SIZE], histI[HIST_SIZE], histK[HIST_SIZE];   // power, Vrms, Irms, Ipk
+int histCount = 0;                          // how many samples are stored
+int histHead = 0;                           // where the next sample goes
+unsigned long lastHistMs = 0;
+
 // Splits "rV: 11.33V" into name "rV" and value "11.33V", and stores it
 void handleMessage(String msg) {
   latest = msg;
+  lastDataMs = millis();
   Serial.println(msg);
   msg.trim();
   int colon = msg.indexOf(':');
@@ -31,6 +41,29 @@ void handleMessage(String msg) {
   else if (key == "rP") rP = value;
   else if (key == "fq") fq = value;
   else if (key == "th") th = value;
+}
+
+// Save one sample into the history (NAN = no data at that moment)
+void saveHistory() {
+  bool fresh = (lastDataMs > 0) && (millis() - lastDataMs < HIST_EVERY_MS);
+  histP[histHead] = fresh ? rP.toFloat() : NAN;
+  histV[histHead] = fresh ? rV.toFloat() : NAN;
+  histI[histHead] = fresh ? rC.toFloat() : NAN;
+  histK[histHead] = fresh ? pC.toFloat() : NAN;
+  histHead = (histHead + 1) % HIST_SIZE;
+  if (histCount < HIST_SIZE) histCount++;
+}
+
+// One history list as JSON, oldest first, e.g. [2.30,2.31,null,...]
+void addList(String& out, float* data) {
+  out += "[";
+  for (int k = 0; k < histCount; k++) {
+    int idx = (histHead - histCount + k + HIST_SIZE) % HIST_SIZE;
+    if (k) out += ",";
+    if (isnan(data[idx])) out += "null";
+    else out += String(data[idx], 2);
+  }
+  out += "]";
 }
 
 void setup() {
@@ -58,20 +91,43 @@ void setup() {
     server.streamFile(f, "text/html");
     f.close();
   });
-  server.serveStatic("/style.css", LittleFS, "/style.css");
-  server.serveStatic("/script.js", LittleFS, "/script.js");
+  // The other pages and files (each one needs a line here)
+  server.serveStatic("/index.html",    LittleFS, "/index.html");
+  server.serveStatic("/advanced.html", LittleFS, "/advanced.html");
+  server.serveStatic("/history.html",  LittleFS, "/history.html");
+  server.serveStatic("/energy.html",   LittleFS, "/energy.html");
+  server.serveStatic("/home.css",      LittleFS, "/home.css");
+  server.serveStatic("/home.js",       LittleFS, "/home.js");
+  server.serveStatic("/style.css",     LittleFS, "/style.css");
+  server.serveStatic("/script.js",     LittleFS, "/script.js");
 
   // Latest raw message
   server.on("/value", [] {
     server.send(200, "text/plain", latest);
   });
 
-  // All values at once
+  // All live values at once
   server.on("/data", [] {
     String json = "{\"rV\":\"" + rV + "\",\"pV\":\"" + pV +
                   "\",\"rC\":\"" + rC + "\",\"pC\":\"" + pC +
                   "\",\"rP\":\"" + rP + "\",\"fq\":\"" + fq +
                   "\",\"th\":\"" + th + "\"}";
+    server.send(200, "application/json", json);
+  });
+
+  // The saved history
+  server.on("/history", [] {
+    String json;
+    json.reserve(histCount * 28 + 100);
+    json = "{\"every\":" + String(HIST_EVERY_MS / 1000) + ",\"p\":";
+    addList(json, histP);
+    json += ",\"v\":";
+    addList(json, histV);
+    json += ",\"i\":";
+    addList(json, histI);
+    json += ",\"k\":";
+    addList(json, histK);
+    json += "}";
     server.send(200, "application/json", json);
   });
 
@@ -109,5 +165,11 @@ void loop() {
   if (buf.length() > 0 && millis() - lastByte > 50) {
     handleMessage(buf);
     buf = "";
+  }
+
+  // Save a history sample every 5 seconds
+  if (millis() - lastHistMs >= HIST_EVERY_MS) {
+    lastHistMs = millis();
+    saveHistory();
   }
 }

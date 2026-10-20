@@ -20,8 +20,6 @@ extern volatile uint8_t samples_ready;
 
 extern volatile uint8_t bias_collection;
 extern volatile uint16_t bias_raw;
-extern volatile uint16_t bias_measured;
-extern volatile uint8_t bias_out_of_range;
 
 extern volatile uint16_t freq_counts[CYCLES_TO_AVERAGE];
 extern volatile uint8_t freq_index;
@@ -32,8 +30,6 @@ extern volatile uint16_t zc_energy_cycles;
 extern volatile uint16_t zc_scroll_cycles;
 
 extern volatile uint16_t ocr1a_next;
-
-extern volatile uint16_t pairs_dropped;
 
 void adc_init(void);
 

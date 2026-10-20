@@ -10,8 +10,6 @@
  * THT board. Works with the voltage sense wired either way (see
  * "Voltage channel" below): the firmware works out the exact gain and the
  * shunt correction from the resistor values, so set those to match the board.
- *
- * Calibration: see CALIBRATION.md. Display: 13.4U / 0.94A / 1.00W.
  */
 
 #ifndef CONFIG_H_
@@ -47,15 +45,11 @@
 // removed in software, so op-amp offsets and the Offset rail don't matter.
 #define ADC_MID 512
 
-// ADC reference.
-// (1 << REFS0) = AVCC (the Xplained's own 5 V). This is what worked on the
-//                board, so it is the default.
-// 0            = external AREF. Only if a multimeter shows ~5 V on the
-//                AREF pin while this setting is in use. On the first test
-//                with 0, every reading came out about 2x too high: AREF
-//                wasn't really at 5 V (floating), so the ADC scale was off.
-// Never select the internal 1.1 V.
-#define ADC_REF_BITS (1 << REFS0)
+// ADC reference. On the THT board AREF (Xplained pin 34) is wired to your
+// board's 5 V rail, so use the external AREF setting (REFS1:0 = 00).
+// Selecting AVCC would connect the Xplained's own (USB) 5 V to your board's
+// 5 V inside the chip. Never select the internal 1.1 V either.
+#define ADC_REF_BITS (1<<REFS0)
 
 // ADC channels
 #define CH_V 0   // ADC0 / PC0 = Vmeas
@@ -66,7 +60,7 @@
 //     peak; noise biases it up slightly: about 1.2 % of full scale worst
 //     case in the simulation)
 // 1 = sqrt(2) x Irms (exact for sinusoidal R/L test loads)
-#define IPEAK_FROM_RMS 1
+#define IPEAK_FROM_RMS 0
 
 // INT0 edges within this many Timer1 ticks of an accepted edge are ignored
 // (noise near the crossing): 3000 x 0.5 us = 1.5 ms = 3/4 of a cycle
@@ -80,8 +74,8 @@
 
 //---- Scaling ----
 
-// The reference voltage: with AVCC, the Xplained's 5 V (measure it at the
-// Xplained's 5V pin). With external AREF, the voltage on the AREF pin.
+// The ADC reference is your board's 5 V rail (the 78L05 output, at AREF).
+// Measure it with a multimeter (not the USB 5 V) and put the value here.
 #define ADC_REF 5.0f
 
 // Datasheet: ADC = Vin x 1024 / Vref
@@ -100,7 +94,7 @@
 //                           missing part back (V_load = V_m + c x i)
 // Check before choosing R8: TP_Vvf DC level ~2.1 V -> R8 = 8.2k,
 // ~2.6 V -> R8 = 5.6k (then the peaks reach ~3.8 V: clips on an LM324).
-#define VSENSE_R4_TO_ISENSP 0
+#define VSENSE_R4_TO_ISENSP 1
 
 #define Ra 55810.0f    // R3 (measured)
 #define Rb 2700.0f     // R4
@@ -112,47 +106,16 @@
 // Current: shunt R5 || R6, difference amp gain R12 / R13
 #define RI_IN 3345.0f // R13 = R17 (measured)
 #define RI_FB 8226.0f // R12 = R18 (measured)
-#define Rs 0.553f   // calibrated value, 16 Oct
+#define Rs 0.553f
 
-//---- Calibration (see CALIBRATION.md for the full procedure) ----
-// Order: ADC_REF -> DC level -> PHASE_CORR_DEG -> CAL_V (no load)
-//        -> CAL_I / OFFSET_I -> CAL_C (heaviest in-spec load).
-// Interleaved values worked out on 16 Oct (c here already includes Rs, so
-// CAL_C differs from the sample-matching value). After setting
-// PHASE_CORR_DEG, re-check CAL_C (it was tuned with the misalignment in).
-// CAL_V, CAL_I: true reading / displayed reading.
-// CAL_C: scales the shunt correction c (R4 on GND only).
-//   If CAL_I changes, rescale it: CAL_C x CAL_I_old / CAL_I_new.
+// Calibration trims for the +-5 % FS spec:
+// CAL_V, CAL_I: (multimeter reading / displayed reading). Set CAL_V with the
+//               load DISCONNECTED (no current, so the correction is zero).
+// CAL_C:        scales the shunt correction c. With R4 on GND, set it last,
+//               at full load, until V matches a multimeter across the load.
 #define CAL_V 0.958f
-#define CAL_I 0.974f
+#define CAL_I 0.984f
 #define CAL_C 0.969f
-
-// Reading offsets, added AFTER the gain:  shown = CAL x measured + OFFSET.
-// OFFSET_V in volts (added to Vrms), OFFSET_I in mA (added to Irms).
-// P and Q are scaled by the same factors, so PF and phase stay as measured.
-#define OFFSET_V 0.000f
-#define OFFSET_I 0.0f
-
-// Phase alignment between the V and I channels, in degrees.
-// The interleaved maths cancels the SAMPLING skew exactly, but not a delay
-// inside the amplifiers. The firmware rotates P and Q back by this angle.
-// To calibrate: plain RESISTOR load of 20 ohm or more (with R4 on GND a
-// load below c ~ 10 ohm flips V_m), read the UART line
-//   "ph raw: -3.20deg ..."
-// and copy that number here, sign included. Afterwards "th" should read
-// ~0 deg and PF ~1.000 on the resistor.
-// (+ = current appears to lag, - = current appears to lead.)
-#define PHASE_CORR_DEG 0.0f
-
-// DC level of each channel (what counts as "zero" in the samples):
-// 1 = automatic: the average of all samples in the 1 s window. This
-//     removes the Offset rail AND the op-amp offsets exactly; keep it
-//     unless you have a reason not to.
-// 0 = fixed: 512 counts + V_DC_TRIM / I_DC_TRIM (ADC counts, 1 count =
-//     4.9 mV). The report's "DC vs 512" line prints the real levels.
-#define DC_REMOVE_AUTO 1
-#define V_DC_TRIM 0.0f
-#define I_DC_TRIM 0.0f
 
 // -- Derived voltage-channel constants (no need to edit) --
 // k  = divider ratio, Rth = divider's own resistance
@@ -194,7 +157,7 @@
 // Must be a power of two (index wraps with a mask)
 #define TX_BUFFER_SIZE 128
 
-// 1 = also send the DC-level and phase-calibration lines
+// 1 = also send Irms, S, Q, PF, phase, frequency and skipped samples
 #define UART_EXTRA 1
 
 
@@ -210,20 +173,6 @@
 #define SH_CP_PIN PC3
 #define SH_DS_PIN PC4
 #define SH_ST_PIN PC5
-
-
-//---- Display ----
-
-// Brightness 0-100 %. The digit is switched off early in each 2.5 ms slot
-// (Timer2 Compare B). 100 = always on (no extra interrupt).
-#define DISPLAY_BRIGHTNESS 100
-
-// Unit letter in the 4th digit: 13.4U, 0.94A, 1.00W (segments: bit 0 = a
-// ... bit 6 = g). A 7-segment digit can't draw a real W; 0x2A (b, d, f) is
-// the usual stand-in. Change these if your team prefers other shapes.
-#define SEG_UNIT_V 0x3E   // U
-#define SEG_UNIT_A 0x77   // A
-#define SEG_UNIT_W 0x2A   // P (approximation)
 
 
 //---- Debug ----

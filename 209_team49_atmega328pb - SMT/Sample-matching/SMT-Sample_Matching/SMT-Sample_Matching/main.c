@@ -7,7 +7,6 @@
 
 #include <avr/io.h>
 #include <util/atomic.h>
-#include <stdlib.h>
 
 #include "usart.h"
 #include "adc.h"
@@ -39,44 +38,10 @@ int main(void)
 		"Power Monitor Started\r\n"
 	);
 
-#if UART_EXTRA
-	// Start-up check of the ADC reference and the 2.5VB rail (ADC6)
-	{
-		char buffer[8];
-
-		uint16_t offset_mV =
-			(uint16_t)(
-				(float)bias_measured *
-				ADC_REF /
-				ADC_MAX *
-				1000.0f +
-				0.5f
-			);
-
-		usart_transmit_array("2.5VB rail: ");
-		utoa(bias_measured, buffer, 10);
-		usart_transmit_array(buffer);
-		usart_transmit_array(" counts = ");
-		utoa(offset_mV, buffer, 10);
-		usart_transmit_array(buffer);
-		usart_transmit_array(" mV (expect ~2500)\r\n");
-
-		if (bias_out_of_range)
-		{
-			usart_transmit_array(
-				"WARNING: 2.5VB reading out of range, using nominal 512."
-				" Check ADC_REF_BITS, the 2.5VB rail and U2A.\r\n"
-			);
-		}
-	}
-#endif
-
-	// "----" until the first real measurement arrives
-	display_show_dashes();
-
-	uint8_t have_result = 0;
-
-	uint8_t seconds_without_report = 0;
+	display_set_number(
+		0,
+		2
+	);
 
 	while (1)
 	{
@@ -87,16 +52,6 @@ int main(void)
 			send_power_data_simple();
 
 			power_result_ready = 0;
-
-			// First result: show it straight away instead of the dashes
-			if (!have_result)
-			{
-				have_result = 1;
-
-				display_next_value();
-			}
-
-			seconds_without_report = 0;
 		}
 
 		// LCD scroll every 1 s, timed by mains cycles counted in the zero-crossing ISR
@@ -110,11 +65,6 @@ int main(void)
 
 				scroll_due = 1;
 			}
-		}
-
-		if (scroll_due && have_result)
-		{
-			display_next_value();
 		}
 
 		if (scroll_due)

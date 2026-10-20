@@ -6,11 +6,6 @@
  * latch PD4, output enable PD3 (see config.h). Timer2 refreshes one
  * digit every 2.5 ms (100 Hz frame rate).
  *
- * Shows three digits plus a unit letter, scrolling every second:
- *   13.4U  (Vrms)    0.94A  (I peak)    1.00P  (real power, W)
- * Three significant digits with the decimal point moved as needed
- * (x.xx, xx.x, xxx).
- *
  * Dimming: PD3 is also Timer2's OC2B pin. Timer2 runs in fast PWM mode
  * with TOP = OCR2A, so the same timer that steps the digits also drives
  * OE: OE goes high (off) at the start of each digit slot and low (on)
@@ -27,19 +22,11 @@
 
 #define SEG_BLANK 0x00
 #define SEG_DP 0x80
-#define SEG_DASH 0x40   // middle segment (g)
 
 #define ALL_DIGITS \
 	((1 << DS1_PIN) | (1 << DS2_PIN) | (1 << DS3_PIN) | (1 << DS4_PIN))
 
 static volatile uint8_t digit_index = 0;
-
-// Watchdog: if no new number is shown for 3 s (1200 slots of 2.5 ms), the
-// display switches to "----" by itself, so a stalled measurement (no
-// zero-crossing signal, no samples) never leaves old numbers looking valid.
-#define DISPLAY_STALE_TICKS 1200U
-
-static volatile uint16_t ticks_since_update = 0;
 
 static volatile uint8_t display_patterns[4] =
 {
@@ -182,8 +169,6 @@ void display_set_number(uint16_t value, uint8_t decimals)
 		{
 			display_patterns[k] = p[k];
 		}
-
-		ticks_since_update = 0;
 	}
 }
 
@@ -209,79 +194,6 @@ void display_set_brightness(uint8_t percent)
 	}
 
 	OCR2B = (uint8_t)(77 - on_ticks);
-}
-
-
-//---- Three digits + unit letter: value is in hundredths ----
-// 0.94 -> "0.94A", 13.40 -> "13.4U", 1.00 -> "1.00P", 123.4 -> "123U"
-void display_value_unit(uint16_t hundredths, uint8_t unit_segments)
-{
-	uint16_t v;
-
-	// Digit that gets the decimal point: 0 = x.xx, 1 = xx.x, 2 = none
-	uint8_t dp_digit;
-
-	if (hundredths < 1000)
-	{
-		v = hundredths;
-		dp_digit = 0;
-	}
-	else
-	{
-		v = (uint16_t)((hundredths + 5U) / 10U);
-		dp_digit = 1;
-
-		if (v >= 1000)
-		{
-			v = (uint16_t)((hundredths + 50U) / 100U);
-			dp_digit = 2;
-
-			if (v > 999)
-			{
-				v = 999;
-			}
-		}
-	}
-
-	uint8_t p[4];
-
-	p[0] = seg_pattern[(v / 100) % 10];
-	p[1] = seg_pattern[(v / 10) % 10];
-	p[2] = seg_pattern[v % 10];
-	p[3] = unit_segments;
-
-	if (dp_digit == 0)
-	{
-		p[0] |= SEG_DP;
-	}
-	else if (dp_digit == 1)
-	{
-		p[1] |= SEG_DP;
-	}
-
-	// The ISR reads these: update all four together
-	ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
-	{
-		for (uint8_t k = 0; k < 4; k++)
-		{
-			display_patterns[k] = p[k];
-		}
-
-		ticks_since_update = 0;
-	}
-}
-
-
-//---- Show "----" ----
-void display_show_dashes(void)
-{
-	ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
-	{
-		for (uint8_t k = 0; k < 4; k++)
-		{
-			display_patterns[k] = SEG_DASH;
-		}
-	}
 }
 
 
@@ -322,19 +234,6 @@ ISR(TIMER2_COMPA_vect, ISR_NOBLOCK)
 	digit_on(digit_masks[digit_index]);
 
 	digit_index = (uint8_t)((digit_index + 1) & 0x03);
-
-	if (ticks_since_update < DISPLAY_STALE_TICKS)
-	{
-		ticks_since_update++;
-
-		if (ticks_since_update == DISPLAY_STALE_TICKS)
-		{
-			for (uint8_t k = 0; k < 4; k++)
-			{
-				display_patterns[k] = SEG_DASH;
-			}
-		}
-	}
 }
 
 
@@ -346,21 +245,18 @@ void display_next_value(void)
 	switch (display_mode)
 	{
 		case 0:
-			// Vrms: 13.4U (hundredths of a volt = cV)
-			display_value_unit(power_data.voltage_rms_cV, SEG_UNIT_V);
+			// Vrms as xx.xx V
+			display_set_number(power_data.voltage_rms_cV, 2);
 			break;
 
 		case 1:
-			// I peak in amps: 0.94A (mA -> hundredths of an amp)
-			display_value_unit(
-				(uint16_t)((power_data.current_peak_mA + 5U) / 10U),
-				SEG_UNIT_A
-			);
+			// I peak in mA
+			display_set_number(power_data.current_peak_mA, 0);
 			break;
 
 		default:
-			// Real power: 1.00P (hundredths of a watt = cW)
-			display_value_unit(power_data.real_power_cW, SEG_UNIT_P);
+			// Real power as xx.xx W
+			display_set_number(power_data.real_power_cW, 2);
 			break;
 	}
 

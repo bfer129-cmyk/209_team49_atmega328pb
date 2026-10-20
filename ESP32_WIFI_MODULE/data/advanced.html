@@ -1,0 +1,93 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ececef">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Team 49">
+  <title>Advanced data · Team 49</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Top bar: team name + connection status -->
+  <header class="topbar">
+    <div class="brand">
+      <a class="back" href="index.html" data-nav aria-label="Back to home">‹</a>
+      <div class="logo">
+        <svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
+      </div>
+      <div>
+        <div class="brand-name">Team 49</div>
+        <div class="brand-sub">Advanced data</div>
+      </div>
+    </div>
+    <div id="status" class="status"><span class="dot"></span><span id="statusText">Connecting</span></div>
+  </header>
+
+  <div class="layout">
+
+    <!-- Top left: voltage wave -->
+    <div class="card panel-v" data-view="live">
+      <canvas id="waveV" class="wave"></canvas>
+      <div class="row">
+        <div><div class="label">Vrms</div><div id="rV" class="value">--</div></div>
+        <div><div class="label">Vpk</div><div id="pV" class="value">--</div></div>
+        <div><div class="label">Frequency</div><div class="value fq">--</div></div>
+      </div>
+    </div>
+
+    <!-- Bottom left: current wave -->
+    <div class="card panel-i" data-view="live">
+      <canvas id="waveI" class="wave"></canvas>
+      <div class="row">
+        <div><div class="label">Irms</div><div id="rC" class="value amber">--</div></div>
+        <div><div class="label">Ipk</div><div id="pC" class="value amber">--</div></div>
+        <div><div class="label">Frequency</div><div class="value amber fq">--</div></div>
+      </div>
+    </div>
+
+    <!-- Right, full height: real power -->
+    <div class="card panel-p" data-view="power">
+      <h2>Real Power</h2>
+      <div class="helix-box"><canvas id="helix" class="helix"></canvas></div>
+      <div id="rP" class="value big">--</div>
+      <div class="meter"><div id="meterFill" class="meter-fill"></div></div>
+      <div class="meter-labels"><span>0 W</span><span id="meterMax">5 W</span></div>
+      <div class="hint">Drag to spin · Tap to burst</div>
+    </div>
+
+  </div>
+
+  <!-- Phone only: app-style tab bar -->
+  <nav class="tabbar">
+    <button data-go="live" class="on">
+      <svg viewBox="0 0 24 24"><path d="M2 12c2.5-6 5-6 7.5 0s5 6 7.5 0 3.5-4 5-2"/></svg>
+      <span>Live</span>
+    </button>
+    <button data-go="power">
+      <svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
+      <span>Power</span>
+    </button>
+  </nav>
+
+  <script>
+    // The back button keeps "?demo" so the demo carries on, and fades the page out smoothly
+    document.querySelectorAll('a[data-nav]').forEach(a => {
+      if (location.search) a.setAttribute('href', a.getAttribute('href') + location.search);
+    });
+    // Smooth page change: fade this page out, then go to the next one
+    document.querySelectorAll('a[data-nav]').forEach(a => {
+      a.addEventListener('click', (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;   // new-tab clicks work as normal
+        e.preventDefault();
+        document.body.classList.add('leaving');
+        setTimeout(() => { location.href = a.href; }, 200);
+      });
+    });
+    // Coming back with the browser's Back button: make sure the page is visible again
+    window.addEventListener('pageshow', () => document.body.classList.remove('leaving'));
+  </script>
+  <script src="script.js"></script>
+</body>
+</html>

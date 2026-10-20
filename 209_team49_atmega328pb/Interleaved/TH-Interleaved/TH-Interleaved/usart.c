@@ -131,96 +131,56 @@ static int32_t scaled(float x, float scale)
 }
 
 
-//---- One "label: value unit" line ----
-static void put_line(const char *label, int32_t value, uint8_t decimals,
-                     const char *unit)
-{
-	usart_put_str(label);
-	usart_put_str(": ");
-	usart_put_fixed(value, decimals);
-	usart_put_str(unit);
-	usart_put_str("\r\n");
-}
-
-
 //---- Send one report ----
-// Same labels and formats as the sample-matching firmware, so the ESP32
-// web page parses either version:
-//   rV: 13.40V  pV: 18.95V  rC: 267mA  pC: 378mA  rP: 3.47W  aP: 3.58VA
-//   qP: 0.87VAR  PF: 0.970  th: 14.100deg lag  fq: 502.4Hz  En: 3mWh  dp: 0
 void usart_report(const PowerResult *r)
 {
-	put_line("rV", scaled(r->v_rms, 100.0f), 2, "V");
+	// Spec: voltage, peak current, power and energy
 
-	// V peak = sqrt(2) x Vrms (same as VPEAK_FROM_RMS in sample matching)
-	put_line("pV", scaled(1.41421356f * r->v_rms, 100.0f), 2, "V");
+	usart_put_str("V: ");
+	usart_put_fixed(scaled(r->v_rms, 100.0f), 2);
+	usart_put_str(" V\r\n");
 
-	put_line("rC", scaled(r->i_rms, 1000.0f), 0, "mA");
-	put_line("pC", scaled(r->i_peak, 1000.0f), 0, "mA");
+	usart_put_str("Ipk: ");
+	usart_put_fixed(scaled(r->i_peak, 1000.0f), 0);
+	usart_put_str(" mA\r\n");
 
-	put_line("rP", scaled(r->p, 100.0f), 2, "W");
-	put_line("aP", scaled(r->s, 100.0f), 2, "VA");
+	usart_put_str("P: ");
+	usart_put_fixed(scaled(r->p, 1000.0f), 3);
+	usart_put_str(" W\r\n");
 
-	// Q magnitude; the sign is the lead / lag on the "th" line
-	put_line("qP", scaled((r->q >= 0.0f) ? r->q : -r->q, 100.0f), 2, "VAR");
-
-	put_line("PF", scaled(r->pf, 1000.0f), 3, "");
-
-	// Phase after correction, + = current lags
-	usart_put_str("th: ");
-	usart_put_fixed(scaled((r->phase_deg >= 0.0f) ? r->phase_deg : -r->phase_deg,
-	                       1000.0f), 3);
-	usart_put_str((r->phase_deg >= 0.0f) ? "deg lag\r\n" : "deg lead\r\n");
-
-	put_line("fq", scaled(r->freq_hz, 10.0f), 1, "Hz");
-
-	put_line("En", (int32_t)(r->energy_uWh / 1000UL), 0, "mWh");
-
-	// Sample slots skipped because the ADC interrupt ran late (should be 0
-	// or a handful; same role as "dp" in sample matching)
-	put_line("dp", (int32_t)r->missed, 0, "");
+	usart_put_str("E: ");
+	usart_put_fixed((int32_t)r->energy_uWh, 3);
+	usart_put_str(" mWh\r\n");
 
 #if UART_EXTRA
-	// Reference check: both DC levels should be ~2.1 V (the Offset rail).
-	// Far off (e.g. ~4 V) means ADC_REF_BITS / ADC_REF don't match the board.
-	usart_put_str("DC at ADC: V ");
-	usart_put_fixed(scaled(r->dc_v_volts, 1000.0f), 3);
-	usart_put_str(" V  I ");
-	usart_put_fixed(scaled(r->dc_i_volts, 1000.0f), 3);
-	usart_put_str(" V (expect ~2.1)\r\n");
+	usart_put_str("Irms: ");
+	usart_put_fixed(scaled(r->i_rms, 1000.0f), 0);
+	usart_put_str(" mA  S: ");
+	usart_put_fixed(scaled(r->s, 1000.0f), 3);
+	usart_put_str(" VA  Q: ");
+	usart_put_fixed(scaled(r->q, 1000.0f), 3);
+	usart_put_str(" var\r\n");
 
-	// Same levels in ADC counts from 512: what V_DC_TRIM / I_DC_TRIM would be
-	usart_put_str("DC vs 512 (counts): V ");
-	usart_put_fixed(scaled(r->dc_v_counts, 10.0f), 1);
-	usart_put_str("  I ");
-	usart_put_fixed(scaled(r->dc_i_counts, 10.0f), 1);
-#if DC_REMOVE_AUTO
-	usart_put_str("  (auto: removed)\r\n");
-#else
-	usart_put_str("  (trims in use: V ");
-	usart_put_fixed(scaled(V_DC_TRIM, 10.0f), 1);
-	usart_put_str(" I ");
-	usart_put_fixed(scaled(I_DC_TRIM, 10.0f), 1);
-	usart_put_str(")\r\n");
-#endif
-
-	// Phase calibration: "ph raw" = V/I phase BEFORE correction (signed,
-	// + = current lags). On a plain resistor, copy it into PHASE_CORR_DEG.
-	usart_put_str("ph raw: ");
-	usart_put_fixed(scaled(r->phase_raw_deg, 100.0f), 2);
-	usart_put_str("deg  corr: ");
-	usart_put_fixed(scaled(PHASE_CORR_DEG, 100.0f), 2);
-	usart_put_str("deg\r\n");
-#endif
+	usart_put_str("PF: ");
+	usart_put_fixed(scaled(r->pf, 1000.0f), 3);
+	usart_put_str(r->q >= 0.0f ? " lag  phi: " : " lead  phi: ");
+	usart_put_fixed(scaled(r->phase_deg, 10.0f), 1);
+	usart_put_str(" deg  f: ");
+	usart_put_fixed(scaled(r->freq_hz, 10.0f), 1);
+	usart_put_str(" Hz  skipped: ");
+	put_u32(r->missed);
 
 	if (r->i_reversed)
 	{
 #if VSENSE_R4_TO_ISENSP
-		usart_put_str("P < 0 (shown as positive): I polarity reversed\r\n");
+		usart_put_str("  (I polarity reversed)");
 #else
-		usart_put_str("P < 0 (shown as positive): raise CAL_C (shunt correction too small)\r\n");
+		usart_put_str("  (P < 0: shunt correction too small, raise CAL_C)");
 #endif
 	}
+
+	usart_put_str("\r\n");
+#endif
 
 	usart_put_str("\r\n");
 }

@@ -307,6 +307,22 @@ ISR(ADC_vect)
 				BIAS_SAMPLES
 			);
 
+		// Offset missing (board not powered yet): measure again
+		if (
+			bias_raw < BIAS_MIN_RAW ||
+			bias_raw > BIAS_MAX_RAW
+		)
+		{
+			bias_sum = 0;
+
+			bias_count = 0;
+
+			ADCSRA |=
+				(1 << ADSC);
+
+			return;
+		}
+
 		bias_collection = 0;
 
 		ADMUX &= ~(
