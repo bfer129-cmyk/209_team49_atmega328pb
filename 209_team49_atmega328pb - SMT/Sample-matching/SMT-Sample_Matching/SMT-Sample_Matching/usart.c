@@ -1198,6 +1198,10 @@ void send_power_data_simple(void)
 	"En"
 	);
 
+#if UART_EXTRA
+	// ---- Extra lines (config.h UART_EXTRA 1): for calibration/debugging.
+	// With UART_EXTRA 0 the report is exactly the original 11 lines.
+
 	// V/I pairs thrown away since the last report because a sample was
 	// missed. Should be 0; if not, check the build is optimised (-Os/-O1).
 	uint16_t dropped;
@@ -1249,6 +1253,7 @@ void send_power_data_simple(void)
 		"P < 0 (shown as positive): check V_INVERTED / I_INVERTED\r\n"
 		);
 	}
+#endif
 
 	usart_transmit_array(
 	"\r\n"

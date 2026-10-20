@@ -141,6 +141,15 @@
 
 #define TX_BUFFER_SIZE 128
 
+// UART report format.
+// 0 = exactly the original format the website reads, nothing else:
+//       rV, pV, rC, pC, rP, aP, qP, PF, th, fq, En, then a blank line
+//     (only "Power Monitor Started" at power-up)
+// 1 = the same 11 lines, then extra lines for calibration and debugging
+//     (dp, DC levels, ph raw) and start-up / warning messages.
+//     Turn on while calibrating; turn off for the website / demo.
+#define UART_EXTRA 1
+
 
 //---- Voltage channel (U2B) ----
 // Divider R1 / R6 from Vac to Vis gives Vvs - Vis = V_load x R6 / (R1 + R6).
@@ -165,7 +174,7 @@
 
 // R8 || R9 = 1 ohm || 1 ohm. Your team's current value. If you measure it,
 // zero the meter leads first (REL): lead resistance is 0.1-0.3 ohm.
-#define Rs 0.510f
+#define Rs 0.50f
 
 #define I_INVERTED 1
 
