@@ -27,11 +27,21 @@ typedef struct PowerData
 
 	uint16_t power_factor_milli;
 
-	int32_t theta_millideg;
+	int32_t theta_millideg;        // after correction, + = current lags
+
+	int32_t zc_theta_millideg;     // zero-crossing phase (unsigned, raw)
+
+	int16_t phase_raw_cdeg;        // P/Q phase before correction, 1/100 deg
 
 	uint16_t average_freq;
 
 	uint32_t energy_mWh;
+
+	uint8_t p_negative;   // 1 if the averaged P came out negative
+
+	// Real DC level of each channel minus the 2.5VB reading, 1/10 counts
+	int16_t dc_v_tenths;
+	int16_t dc_i_tenths;
 
 } PowerData;
 
