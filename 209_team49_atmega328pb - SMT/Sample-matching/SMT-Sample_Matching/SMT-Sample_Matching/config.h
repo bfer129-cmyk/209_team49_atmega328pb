@@ -22,7 +22,7 @@
 //---- Clock ----
 
 // Crystal frequency, and the system clock the spec asks for
-#define F_OSC 16000000UL
+#define F_OSC 8000000UL
 #define F_CPU 2000000UL
 
 // CLKPR divider = F_OSC / F_CPU (main.c sets it at start-up)
@@ -164,8 +164,8 @@
 // CAL_I: multimeter I / displayed I, at an in-spec load (2.5-7.5 VA).
 // (No CAL_C here: the SMT divider already measures V_load directly.)
 // 18 Oct, vs scope at 100.4 ohm and 22.3 ohm: V and I both read ~9 % high.
-#define CAL_V 0.964f
-#define CAL_I 1.0f
+#define CAL_V 0.97f
+#define CAL_I 1.03f
 
 
 // Reading offsets, added AFTER the gain:  shown = CAL x measured + OFFSET.
