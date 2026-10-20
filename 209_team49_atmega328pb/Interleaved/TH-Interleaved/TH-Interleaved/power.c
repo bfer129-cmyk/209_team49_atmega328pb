@@ -42,13 +42,25 @@ void power_update(const Accum *w)
 		return;
 	}
 
-	// Means: the DC level of each channel (op-amp offsets, Offset rail)
+	// Means: the real DC level of each channel (Offset rail + op-amp
+	// offsets), in counts relative to ADC_MID
 	float mv = (float)w->sum_v / w->n_v;
 	float mi = (float)w->sum_i / w->n_i;
 
-	// Variance = mean square with the DC removed (counts^2)
-	float var_v = (float)w->sum_vv / w->n_v - mv * mv;
-	float var_i = (float)w->sum_ii / w->n_i - mi * mi;
+	// The level treated as zero (config.h DC_REMOVE_AUTO)
+#if DC_REMOVE_AUTO
+	float zv = mv;
+	float zi = mi;
+#else
+	float zv = V_DC_TRIM;
+	float zi = I_DC_TRIM;
+#endif
+
+	// Mean square about the zero level (counts^2):
+	// mean((x - z)^2) = mean(x^2) - 2 z mean(x) + z^2
+	// (with z = mean this is the variance)
+	float var_v = (float)w->sum_vv / w->n_v - 2.0f * zv * mv + zv * zv;
+	float var_i = (float)w->sum_ii / w->n_i - 2.0f * zi * mi + zi * zi;
 
 	if (var_v < 0.0f)
 	{
@@ -60,9 +72,10 @@ void power_update(const Accum *w)
 		var_i = 0.0f;
 	}
 
-	// Cross products with the DC removed (counts^2)
-	float sa = (float)w->sum_vi_a / w->n_a - mv * mi;
-	float sb = (float)w->sum_vi_b / w->n_b - mv * mi;
+	// Cross products about the zero levels (counts^2):
+	// mean((v - zv)(i - zi)) = mean(v i) - zv mean(i) - zi mean(v) + zv zi
+	float sa = (float)w->sum_vi_a / w->n_a - zv * mi - zi * mv + zv * zi;
+	float sb = (float)w->sum_vi_b / w->n_b - zv * mi - zi * mv + zv * zi;
 
 	// Window length and frequency
 	float t_window = w->n_slots * SAMPLE_PERIOD_S;
@@ -83,11 +96,24 @@ void power_update(const Accum *w)
 	// Scale to real units. V_m is the voltage channel before the shunt
 	// correction; V_load = V_m + c x i (c from config.h, ~0 if R4 is on Isensp).
 	float vm2 = VOLTS_PER_COUNT * VOLTS_PER_COUNT * var_v;
-	float i_rms = AMPS_PER_COUNT * sqrtf(var_i);
-	float i2 = i_rms * i_rms;
+	float i_meas = AMPS_PER_COUNT * sqrtf(var_i);
+	float i2 = i_meas * i_meas;
 
-	float p_m = VOLTS_PER_COUNT * AMPS_PER_COUNT * p_counts;
-	float q = VOLTS_PER_COUNT * AMPS_PER_COUNT * q_counts;
+	float p_raw = VOLTS_PER_COUNT * AMPS_PER_COUNT * p_counts;
+	float q_raw = VOLTS_PER_COUNT * AMPS_PER_COUNT * q_counts;
+
+	// Phase BEFORE correction: on a plain resistor this is the amplifiers'
+	// V/I misalignment, i.e. the value for PHASE_CORR_DEG. (The interleaved
+	// maths above already cancels the SAMPLING skew; this is the delay
+	// inside the analogue stages.)
+	float phase_raw = atan2f(q_raw, p_raw) * (180.0f / (float)M_PI);
+
+	// Undo the misalignment: rotate (P, Q) back by PHASE_CORR_DEG.
+	// Done BEFORE the shunt correction below, which needs aligned V_m x i.
+	const float corr = PHASE_CORR_DEG * ((float)M_PI / 180.0f);
+
+	float p_m = p_raw * cosf(corr) + q_raw * sinf(corr);
+	float q = q_raw * cosf(corr) - p_raw * sinf(corr);
 
 	// The correction is linear, so it can be applied to the sums:
 	//   mean(V_load^2) = mean(V_m^2) + 2c mean(V_m i) + c^2 mean(i^2)
@@ -102,25 +128,46 @@ void power_update(const Accum *w)
 		v2 = 0.0f;
 	}
 
-	float v_rms = sqrtf(v2);
+	float v_meas = sqrtf(v2);
 	float p = p_m + c * i2;
 
+	// Reading offsets (config.h OFFSET_V / OFFSET_I)
+	float v_rms = v_meas + OFFSET_V;
+	float i_rms = i_meas + OFFSET_I * 0.001f;
+
+	if (v_rms < 0.0f)
+	{
+		v_rms = 0.0f;
+	}
+
+	if (i_rms < 0.0f)
+	{
+		i_rms = 0.0f;
+	}
+
+	// Scale P and Q by the same factors the offsets gave V and I, so
+	// PF and phase stay as measured
+	if ((v_meas > 0.0f) && (i_meas > 0.0f))
+	{
+		float k = (v_rms * i_rms) / (v_meas * i_meas);
+
+		p *= k;
+		q *= k;
+	}
+
 	// Negative P on a passive load:
-	// - R4 on Isensp: the current sense is wired the other way round, so
-	//   flip P and Q.
+	// - R4 on Isensp: the current sense is wired the other way round.
 	// - R4 on GND: P = P_m + c Irms^2, and a negative result almost always
-	//   means c is too small for this board (CAL_C), not reversed wiring.
-	//   Flipping would hide that, so P is reported as it is and flagged.
+	//   means c is too small for this board (raise CAL_C).
+	// Either way the magnitude is shown and the report prints a warning.
 	uint8_t reversed = 0;
 
 	if (p < 0.0f)
 	{
 		reversed = 1;
 
-#if VSENSE_R4_TO_ISENSP
 		p = -p;
 		q = -q;
-#endif
 	}
 
 	float s = v_rms * i_rms;
@@ -160,5 +207,10 @@ void power_update(const Accum *w)
 	power.phase_deg = phase;
 	power.freq_hz = f;
 	power.missed = w->n_missed;
+	power.dc_v_volts = (mv + ADC_MID) * (ADC_REF / ADC_COUNTS);
+	power.dc_i_volts = (mi + ADC_MID) * (ADC_REF / ADC_COUNTS);
+	power.dc_v_counts = mv;
+	power.dc_i_counts = mi;
+	power.phase_raw_deg = phase_raw;
 	power.i_reversed = reversed;
 }

@@ -35,10 +35,34 @@ int main(void)
 		"Power Monitor Started\r\n"
 	);
 
-	display_set_number(
-		0,
-		2
-	);
+	// Start-up check of the ADC reference: the Offset rail should read
+	// ~2.1 V. If it reads far off (e.g. ~4 V), ADC_REF_BITS / ADC_REF are
+	// wrong for this board and every measurement will be scaled wrongly.
+	{
+		char buffer[8];
+
+		uint16_t offset_mV =
+			(uint16_t)(
+				(float)bias_raw *
+				ADC_REF /
+				ADC_MAX *
+				1000.0f +
+				0.5f
+			);
+
+		usart_transmit_array("Offset rail: ");
+		utoa(bias_raw, buffer, 10);
+		usart_transmit_array(buffer);
+		usart_transmit_array(" counts = ");
+		utoa(offset_mV, buffer, 10);
+		usart_transmit_array(buffer);
+		usart_transmit_array(" mV (expect ~2100)\r\n");
+	}
+
+	// "----" until the first real measurement arrives
+	display_show_dashes();
+
+	uint8_t have_result = 0;
 
 	uint8_t seconds_without_report = 0;
 
@@ -51,6 +75,14 @@ int main(void)
 			send_power_data_simple();
 
 			power_result_ready = 0;
+
+			// First result: show it straight away instead of the dashes
+			if (!have_result)
+			{
+				have_result = 1;
+
+				display_next_value();
+			}
 
 			seconds_without_report = 0;
 		}
@@ -68,9 +100,13 @@ int main(void)
 			}
 		}
 
-		if (scroll_due)
+		if (scroll_due && have_result)
 		{
 			display_next_value();
+		}
+
+		if (scroll_due)
+		{
 
 			// No report for 3 s: almost every V/I pair is being dropped
 			// because samples were missed. Say so instead of staying silent.
@@ -79,6 +115,11 @@ int main(void)
 			if (seconds_without_report >= 3)
 			{
 				seconds_without_report = 0;
+
+				// Old numbers would look valid: show "----" instead
+				display_show_dashes();
+
+				have_result = 0;
 
 				uint16_t dropped;
 

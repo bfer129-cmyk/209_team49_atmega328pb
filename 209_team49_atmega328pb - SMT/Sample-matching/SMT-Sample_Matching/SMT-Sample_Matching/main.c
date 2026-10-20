@@ -39,6 +39,7 @@ int main(void)
 		"Power Monitor Started\r\n"
 	);
 
+#if UART_EXTRA
 	// Start-up check of the ADC reference and the 2.5VB rail (ADC6)
 	{
 		char buffer[8];
@@ -68,6 +69,7 @@ int main(void)
 			);
 		}
 	}
+#endif
 
 	// "----" until the first real measurement arrives
 	display_show_dashes();
@@ -148,6 +150,7 @@ int main(void)
 					" V/I pairs dropped (samples missed)."
 					" Check the build is optimised (-Os).\r\n"
 				);
+#endif
 			}
 		}
 	}

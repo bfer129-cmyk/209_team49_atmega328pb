@@ -24,6 +24,12 @@ typedef struct
 	uint32_t energy_uWh;
 
 	uint16_t missed;    // skipped sample slots in the last window
+
+	float dc_v_volts;   // DC level of the V channel at the ADC pin (~Offset)
+	float dc_i_volts;   // DC level of the I channel at the ADC pin (~Offset)
+	float dc_v_counts;  // same, in ADC counts from 512 (for V_DC_TRIM)
+	float dc_i_counts;  // same, in ADC counts from 512 (for I_DC_TRIM)
+	float phase_raw_deg; // V/I phase before PHASE_CORR_DEG (calibration)
 	uint8_t i_reversed; // 1 if P came out negative (see power.c)
 
 } PowerResult;

@@ -142,13 +142,11 @@
 #define TX_BUFFER_SIZE 128
 
 // UART report format.
-// 0 = the website format: rV, pV, rC, pC, rP, th ("deg lag"), fq, then a
-//     blank line ("P < 0 ..." only if that ever happens).
-//     Start-up: "Power Monitor Started", "2.5VB rail: ..." (+ warnings).
-// 1 = all lines: rV, pV, rC, pC, rP, aP, qP, PF, th, fq, En, then "dp", the
-//     "DC vs 2.5VB" line and the "ph raw" line (for calibration), and th
-//     says "lag" or "lead".
-// Note: the spec asks for energy on the UART, and En is only sent with 1.
+// 0 = exactly the original format the website reads, nothing else:
+//       rV, pV, rC, pC, rP, aP, qP, PF, th, fq, En, then a blank line
+//     (only "Power Monitor Started" at power-up)
+// 1 = the same 11 lines, then extra lines for calibration and debugging
+//     (dp, DC levels, ph raw) and start-up / warning messages.
 //     Turn on while calibrating; turn off for the website / demo.
 #define UART_EXTRA 0
 
@@ -198,7 +196,18 @@
 // Fix the DC level below first: a wrong DC level is the usual real cause of
 // a reading that is off by a fixed amount.
 #define OFFSET_V 0.000f
-#define OFFSET_I 5.0f
+#define OFFSET_I 0.0f
+
+// Phase alignment between the V and I channels, in degrees.
+// The two amplifiers don't delay the signal equally (e.g. C9 across R12 in
+// the V amp), so V and I samples are misaligned and P is wrong, badly so at
+// PF 0.6. The firmware rotates P and Q back by this angle.
+// To calibrate: connect a plain RESISTOR load, read the UART line
+//   "ph raw: -14.10deg ..."
+// and copy that number here (sign included). After rebuilding, "th" should
+// read ~0 deg and PF ~1.000 on the resistor.
+// (+ = current appears to lag, - = current appears to lead.)
+#define PHASE_CORR_DEG 0.0f
 
 // Phase alignment between the V and I channels, in degrees.
 // The two amplifiers don't delay the signal equally (e.g. C9 across R12 in
