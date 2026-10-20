@@ -7,6 +7,7 @@
 
 #include <avr/io.h>
 #include <util/atomic.h>
+#include <stdlib.h>
 
 #include "usart.h"
 #include "adc.h"
@@ -38,10 +39,42 @@ int main(void)
 		"Power Monitor Started\r\n"
 	);
 
-	display_set_number(
-		0,
-		2
-	);
+	// Start-up check of the ADC reference and the 2.5VB rail (ADC6)
+	{
+		char buffer[8];
+
+		uint16_t offset_mV =
+			(uint16_t)(
+				(float)bias_measured *
+				ADC_REF /
+				ADC_MAX *
+				1000.0f +
+				0.5f
+			);
+
+		usart_transmit_array("2.5VB rail: ");
+		utoa(bias_measured, buffer, 10);
+		usart_transmit_array(buffer);
+		usart_transmit_array(" counts = ");
+		utoa(offset_mV, buffer, 10);
+		usart_transmit_array(buffer);
+		usart_transmit_array(" mV (expect ~2500)\r\n");
+
+		if (bias_out_of_range)
+		{
+			usart_transmit_array(
+				"WARNING: 2.5VB reading out of range, using nominal 512."
+				" Check ADC_REF_BITS, the 2.5VB rail and U2A.\r\n"
+			);
+		}
+	}
+
+	// "----" until the first real measurement arrives
+	display_show_dashes();
+
+	uint8_t have_result = 0;
+
+	uint8_t seconds_without_report = 0;
 
 	while (1)
 	{
@@ -52,6 +85,16 @@ int main(void)
 			send_power_data_simple();
 
 			power_result_ready = 0;
+
+			// First result: show it straight away instead of the dashes
+			if (!have_result)
+			{
+				have_result = 1;
+
+				display_next_value();
+			}
+
+			seconds_without_report = 0;
 		}
 
 		// LCD scroll every 1 s, timed by mains cycles counted in the zero-crossing ISR
@@ -67,9 +110,45 @@ int main(void)
 			}
 		}
 
-		if (scroll_due)
+		if (scroll_due && have_result)
 		{
 			display_next_value();
+		}
+
+		if (scroll_due)
+		{
+
+			// No report for 3 s: almost every V/I pair is being dropped
+			// because samples were missed. Say so instead of staying silent.
+			seconds_without_report++;
+
+			if (seconds_without_report >= 3)
+			{
+				seconds_without_report = 0;
+
+				// Old numbers would look valid: show "----" instead
+				display_show_dashes();
+
+				have_result = 0;
+
+				uint16_t dropped;
+
+				ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+				{
+					dropped = pairs_dropped;
+				}
+
+				char buffer[8];
+
+				utoa(dropped, buffer, 10);
+
+				usart_transmit_array("No report yet: ");
+				usart_transmit_array(buffer);
+				usart_transmit_array(
+					" V/I pairs dropped (samples missed)."
+					" Check the build is optimised (-Os).\r\n"
+				);
+			}
 		}
 	}
 

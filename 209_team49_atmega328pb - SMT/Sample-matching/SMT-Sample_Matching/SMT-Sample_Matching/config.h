@@ -2,11 +2,11 @@
  * config.h  -  SMT board, current design (V then I captured per cycle)
  *
  * Spec: 14 Vrms +-10 %, 500 Hz +-2 %, 2 MHz clock, ADC <= 10 kHz,
- *       UART 9600 8N1, LCD Vrms / I peak (mA) / P (W), scroll 1 s.
+ *       UART 9600 8N1, LCD Vrms / I peak / P, scroll 1 s (shown as 13.4U / 0.94A / 1.00P).
  *
  * SMT board facts this file is based on:
  *  - 16 MHz crystal (Y1), divided by 8 in software -> 2 MHz
- *  - AREF pin tied to 5 V -> ADC uses the external AREF setting
+ *  - AREF pin tied to 5 V (same net as AVCC) -> external AREF setting
  *  - Divider R1/R6 is referenced to Vis (top of shunt): measures V_load
  *  - Both signal amps are INVERTING around 2.5VB
  *  - Zero crossing: Vzc (U3B, with hysteresis) on PB2, or the internal
@@ -44,6 +44,7 @@
 //---- Sampling: 16 samples x 125 us = 2.000 ms = one 500 Hz cycle ----
 
 #define SAMPLES_PER_CHANNEL 16
+#define SAMPLES_SHIFT 4   // log2(SAMPLES_PER_CHANNEL)
 
 // Timer1 prescaler 1 -> 0.5 us per tick
 #define TIMER1_CLOCK_BITS (1 << CS10)
@@ -65,9 +66,18 @@
 
 //---- ADC channels and reference ----
 
-// AREF is wired to 5 V on this board, so REFS1:0 must be 00 (external AREF).
-// Never select AVCC or the internal 1.1 V: they would be shorted to AREF.
+// ADC reference: external AREF (REFS1:0 = 00), as your team set it. AREF is
+// wired to the 5 V rail, so this is the datasheet-correct choice. (AVCC,
+// (1 << REFS0), also works here because AVCC and AREF are the same net.)
+// Never select the internal 1.1 V: it would fight the 5 V on the AREF pin.
 #define ADC_REF_BITS 0
+
+// Start-up check of the 2.5VB rail (ADC6). Expected ~512 counts (2.5 V of 5 V).
+// Outside this range the reading is treated as bad: a warning is printed and
+// the nominal value is used instead, so the measurements stay sensible.
+#define BIAS_MIN_RAW 200
+#define BIAS_MAX_RAW 800
+#define BIAS_NOMINAL_RAW 512
 
 #define ADC_CH_V 0      // PC0 / ADC0 = Vvm
 #define ADC_CH_I 1      // PC1 / ADC1 = Vim1
@@ -113,7 +123,9 @@
 
 //---- ADC scaling ----
 
-// AREF = the 5 V rail. Measure it and put the real value here.
+// The reference voltage: the board's 5 V rail (AVCC). Measure it at TP_5V
+// with a multimeter WHILE RUNNING, at the final display brightness (the
+// display current moves this rail), and put the real value here.
 #define ADC_REF 5.0f
 
 // Datasheet: ADC = Vin x 1024 / Vref
@@ -151,22 +163,20 @@
 #define RI_IN 3290.0f  // R13 = R19
 #define RI_FB 11980.0f // R10 = R23
 
-// R8 || R9 = 1 ohm || 1 ohm. Calibrate against a multimeter.
-#define Rs 0.50f
+// R8 || R9 = 1 ohm || 1 ohm. Your team's current value. If you measure it,
+// zero the meter leads first (REL): lead resistance is 0.1-0.3 ohm.
+#define Rs 0.510f
 
 #define I_INVERTED 1
 
 
-//---- Calibration ----
-// SMT board's OWN values: start at 1.000. The THT board's numbers don't apply
-// (different divider, gains and shunt).
-// CAL_V: multimeter V / displayed V, load DISCONNECTED (or light).
-// CAL_I: multimeter I / displayed I, at an in-spec load (2.5-7.5 VA).
-// (No CAL_C here: the SMT divider already measures V_load directly.)
-// 18 Oct, vs scope at 100.4 ohm and 22.3 ohm: V and I both read ~9 % high.
-#define CAL_V 0.964f
-#define CAL_I 1.0f
-
+//---- Calibration (see CALIBRATION.md for the full procedure) ----
+// Order: ADC_REF -> DC level -> PHASE_CORR_DEG -> CAL_V -> CAL_I/OFFSET_I.
+// Start from these reset values, then for each step:
+//   CAL_V = CAL_V_old x (true Vrms / shown Vrms)
+//   CAL_I, OFFSET_I from two loads (see CALIBRATION.md)
+#define CAL_V 1.000f
+#define CAL_I 1.000f
 
 // Reading offsets, added AFTER the gain:  shown = CAL x measured + OFFSET.
 // OFFSET_V in volts (added to Vrms), OFFSET_I in mA (added to Irms).
@@ -174,9 +184,19 @@
 // scaled by the same factors, so PF and Q stay as measured.
 // Fix the DC level below first: a wrong DC level is the usual real cause of
 // a reading that is off by a fixed amount.
-// OFFSET_I from the same two points (unverified: check with a 3rd load).
 #define OFFSET_V 0.000f
-#define OFFSET_I 5.0f
+#define OFFSET_I 0.0f
+
+// Phase alignment between the V and I channels, in degrees.
+// The two amplifiers don't delay the signal equally (e.g. C9 across R12 in
+// the V amp), so V and I samples are misaligned and P is wrong, badly so at
+// PF 0.6. The firmware rotates P and Q back by this angle.
+// To calibrate: connect a plain RESISTOR load, read the UART line
+//   "ph raw: -14.10deg ..."
+// and copy that number here (sign included). After rebuilding, "th" should
+// read ~0 deg and PF ~1.000 on the resistor.
+// (+ = current appears to lag, - = current appears to lead.)
+#define PHASE_CORR_DEG 0.0f
 
 
 //---- DC level of each channel (what counts as "zero" in the samples) ----
@@ -228,6 +248,12 @@
 #define SH_OE_PORT PORTD
 #define SH_OE_DDR DDRD
 #define SH_OE_PIN PD3
+
+// Unit letter in the 4th digit: 13.4U, 0.94A, 1.00P (segments: bit 0 = a
+// ... bit 6 = g). A 7-segment digit can't draw V or W, hence U and P.
+#define SEG_UNIT_V 0x3E   // U
+#define SEG_UNIT_A 0x77   // A
+#define SEG_UNIT_P 0x73   // P
 
 // Display brightness, 0-100 %. PD3 (OE) is also OC2B, so Timer2 drives OE
 // with hardware PWM: no extra CPU time. Change at run time with
