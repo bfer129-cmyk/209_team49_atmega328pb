@@ -137,6 +137,10 @@ h2 {
 
 .big { font-size: 3em; margin-top: 4px; color: #1e40af; }
 
+/* Phase, under the Real Power number */
+.phase-line { color: var(--muted); font-size: 15px; margin: 2px 0 6px; }
+.phase-line b { color: #1e40af; font-size: 1.15em; margin-left: 4px; }
+
 /* ---------- Real Power helix ---------- */
 .helix-box {              /* fixed frame: the drawing can never resize the box */
   position: relative;

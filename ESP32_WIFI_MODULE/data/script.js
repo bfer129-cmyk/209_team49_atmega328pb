@@ -70,6 +70,12 @@ async function update() {
     // Phase angle: current lags voltage by th degrees
     const th = split(d.th);
     if (th) waves.i.shift = th.num * Math.PI / 180;
+
+    // Phase under the Real Power number, e.g. "9.5° lag"
+    const thEl = document.getElementById('thVal');
+    if (thEl) thEl.textContent = th
+      ? th.num.toFixed(1) + '°' + (/lead/i.test(d.th) ? ' lead' : ' lag')
+      : '--';
   } catch (e) {
     setStatus('offline');      // ESP32 not reachable - keep showing the last values
   }
